@@ -19,11 +19,11 @@ namespace MyIfcMethodsLibrary
         {
             double Lx, Ly, thickness, length;
             var productsAndSolidModels = ModelGeometryScan.ModelGeometryScanner(model)
-                .Select(e =>
+                .Select(er =>
                 {
-                    if (e.Item2 is IIfcExtrudedAreaSolid extrudedAreaSolid && extrudedAreaSolid.SweptArea is IIfcRectangleProfileDef)
+                    if (er.RepresentationItem is IIfcExtrudedAreaSolid extrudedAreaSolid && extrudedAreaSolid.SweptArea is IIfcRectangleProfileDef)
                     {
-                        var coordinates = HelperCoordinates.GetRectProfileGlobalCoordinates(e.Item1, extrudedAreaSolid);
+                        var coordinates = HelperCoordinates.GetRectProfileGlobalCoordinates(er.Element, extrudedAreaSolid);
                         var coords_1 = coordinates[0];
                         var coords_2 = coordinates[1];
                         var coords_3 = coordinates[2];
@@ -39,7 +39,7 @@ namespace MyIfcMethodsLibrary
                         double costheta = side14 > side12 ? Math.Abs(dx14) / side14 : Math.Abs(dx12) / side12;
                         Lx = length * Math.Pow(costheta, 2);
                         Ly = length * (1 - Math.Pow(costheta, 2));
-                        return (e.Item1, new List<double> { length, thickness, Lx, Ly });
+                        return (er.Element, new List<double> { length, thickness, Lx, Ly });
                     }
                     else
                     {
@@ -48,7 +48,7 @@ namespace MyIfcMethodsLibrary
                         using (var geom = model.GeometryStore.BeginRead())
                         {
                             var shape = geom.ShapeInstances
-                            .Where(s => s.IfcProductLabel == e.Item1.EntityLabel)
+                            .Where(s => s.IfcProductLabel == er.Element.EntityLabel)
                             .FirstOrDefault();
 
                             if (shape != null)
@@ -57,11 +57,11 @@ namespace MyIfcMethodsLibrary
                                 Ly = shape.BoundingBox.SizeY;
                                 length = -Math.Max(Lx, Ly);
                                 thickness = -Math.Min(Lx, Ly);
-                                return (e.Item1, new List<double> { length, thickness, Lx, Ly });
+                                return (er.Element, new List<double> { length, thickness, Lx, Ly });
                             }
                             else
                             {
-                                return (e.Item1, new List<double> { 0 });
+                                return (er.Element, new List<double> { 0 });
                             }
                         }                        
                     }

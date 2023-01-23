@@ -16,7 +16,7 @@ namespace MyIfcMethodsLibrary
         /// </summary>
         /// <param name="model">Ifc model opened with IfcStore.</param>
         /// <returns>A list with pairs of (element, representation).</returns>
-        public static IEnumerable<(IIfcElement,IIfcRepresentationItem)> ModelGeometryScanner(IfcStore model)
+        public static IEnumerable<ElementRepresentation> ModelGeometryScanner(IfcStore model)
         {
             //NOTE: I should study a more direct of doing this. Right now I'm filtering
             //and then I used the filter again to get the representations. I could try finding
@@ -29,14 +29,14 @@ namespace MyIfcMethodsLibrary
                 .Select(GetElementAndModelViewRepresentation);
 
             var elementsWithRepresentationItem = elementsWithModelViewRepresentation
-                .Where(e => !(e.Item2 is IIfcMappedItem));
+                .Where(er => !(er.RepresentationItem is IIfcMappedItem));
 
             //TODO: encapsulate this with a Func delegate.
             var elementsWithMappedItem = elementsWithModelViewRepresentation
-                .Where(e => e.Item2 is IIfcMappedItem)                
+                .Where(e => e.RepresentationItem is IIfcMappedItem)                
                 .Select(e =>
                 {
-                    var mappedItems = (e.Item2 as IIfcMappedItem)
+                    var mappedItems = (e.RepresentationItem as IIfcMappedItem)
                                         .MappingSource
                                         .MappedRepresentation
                                         .Items;
@@ -45,9 +45,9 @@ namespace MyIfcMethodsLibrary
                     && solid.SweptArea is IIfcRectangleProfileDef);
 
                     if (mappedRectangularItems.Any())
-                        return (e.Item1, mappedRectangularItems.FirstOrDefault());
+                        return new ElementRepresentation(e.Element, mappedRectangularItems.FirstOrDefault());
                     else
-                        return (e.Item1, mappedItems.FirstOrDefault());
+                        return new ElementRepresentation(e.Element, mappedItems.FirstOrDefault());
                 });
 
             return elementsWithRepresentationItem.Concat(elementsWithMappedItem);
@@ -62,9 +62,9 @@ namespace MyIfcMethodsLibrary
         {
             string output = "";
             var elementsWithRepresentationItem = ModelGeometryScanner(model);
-            foreach (var (e, r) in elementsWithRepresentationItem)
+            foreach (ElementRepresentation er in elementsWithRepresentationItem)
             {
-                output += $"{e.GlobalId},{e.Name},{e.ExpressType},{r.ExpressType}\n";
+                output += $"{er.Element.GlobalId},{er.Element.Name},{er.Element.ExpressType},{er.RepresentationItem.ExpressType}\n";
             }
             return output;
         }
@@ -82,7 +82,7 @@ namespace MyIfcMethodsLibrary
         /// </summary>
         public static Func<IIfcRepresentation, bool> RepresentationIsInModelView = r =>
         {
-            return (r.ContextOfItems as IIfcGeometricRepresentationSubContext).TargetView == IfcGeometricProjectionEnum.MODEL_VIEW;
+            return (r.ContextOfItems as IIfcGeometricRepresentationSubContext).TargetView == ModelView;
         };
 
         /// <summary>
@@ -93,16 +93,30 @@ namespace MyIfcMethodsLibrary
             return e.Representation.Representations
             .Where(RepresentationIsInModelView)
             .FirstOrDefault()
-            .Items.FirstOrDefault();
+            .Items
+            .FirstOrDefault();
         };
 
         /// <summary>
         /// Return a pair of element and its representation from MODEL_VIEW target view.
         /// </summary>
-        public static Func<IIfcElement, (IIfcElement, IIfcRepresentationItem)> GetElementAndModelViewRepresentation = e =>
+        public static Func<IIfcElement, ElementRepresentation> GetElementAndModelViewRepresentation = e =>
         {
-            return (e, GetElementModelViewRepresentation(e));
+            return new ElementRepresentation(e, GetElementModelViewRepresentation(e));
         };
+
+        public static IfcGeometricProjectionEnum ModelView = IfcGeometricProjectionEnum.MODEL_VIEW;
+
+        public struct ElementRepresentation
+        {
+            public IIfcElement Element;
+            public IIfcRepresentationItem RepresentationItem;
+            public ElementRepresentation(IIfcElement element, IIfcRepresentationItem item)
+            {
+                Element = element;
+                RepresentationItem = item;
+            }
+        } 
 
     }
 }
