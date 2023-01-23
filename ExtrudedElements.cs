@@ -21,6 +21,7 @@ namespace MyIfcMethodsLibrary
             var productsAndSolidModels = ModelGeometryScan.ModelGeometryScanner(model)
                 .Select(er =>
                 {
+                    //TODO: use a filter ("Where")
                     if (er.RepresentationItem is IIfcExtrudedAreaSolid extrudedAreaSolid && extrudedAreaSolid.SweptArea is IIfcRectangleProfileDef)
                     {
                         var coordinates = HelperCoordinates.GetRectProfileGlobalCoordinates(er.Element, extrudedAreaSolid);
