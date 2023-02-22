@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Security.Cryptography;
-using System.Text;
+using System.Linq;
+using System.Numerics;
 using Xbim.Common.Geometry;
 using Xbim.Ifc4.Interfaces;
 
@@ -110,26 +110,28 @@ namespace MyIfcMethodsLibrary
             }
             chainOfRelPlacements.Add(objectPlacement.RelativePlacement as IIfcAxis2Placement3D);
 
-            List<double> coords = new List<double>(coords1);
+            //List<double> coords = new List<double>(coords1);
 
-            foreach (var chainedRelPlacement in chainOfRelPlacements)
-            {
-                XbimVector3D p1 = chainedRelPlacement.P[0];
-                XbimVector3D p2 = chainedRelPlacement.P[1];
-                XbimVector3D p3 = chainedRelPlacement.P[2];
+            //foreach (var chainedRelPlacement in chainOfRelPlacements) // Could I do this with an accumulator function and LINQ? This class needs better performance -> Parallel LINQ
+            //{
+            //    XbimVector3D p1 = chainedRelPlacement.P[0];
+            //    XbimVector3D p2 = chainedRelPlacement.P[1];
+            //    XbimVector3D p3 = chainedRelPlacement.P[2];
 
-                double x0 = chainedRelPlacement.Location.Coordinates[0];
-                double y0 = chainedRelPlacement.Location.Coordinates[1];
-                double z0 = chainedRelPlacement.Location.Coordinates[2];
+            //    double x0 = chainedRelPlacement.Location.Coordinates[0];
+            //    double y0 = chainedRelPlacement.Location.Coordinates[1];
+            //    double z0 = chainedRelPlacement.Location.Coordinates[2];
 
-                coords[0] = x0 + coords1[0] * p1.X + coords1[1] * p2.X + coords1[2] * p3.X;
-                coords[1] = y0 + coords1[0] * p1.Y + coords1[1] * p2.Y + coords1[2] * p3.Y;
-                coords[2] = z0 + coords1[0] * p1.Z + coords1[1] * p2.Z + coords1[2] * p3.Z;
+            //    coords[0] = x0 + coords1[0] * p1.X + coords1[1] * p2.X + coords1[2] * p3.X;
+            //    coords[1] = y0 + coords1[0] * p1.Y + coords1[1] * p2.Y + coords1[2] * p3.Y;
+            //    coords[2] = z0 + coords1[0] * p1.Z + coords1[1] * p2.Z + coords1[2] * p3.Z;
 
-                coords1 = new List<double>(coords);
-            }
+            //    coords1 = new List<double>(coords);
+            //}
             //Here the output is {{x's}, {y's}, {z's}}
-            return coords;
+
+            //var coords2 = chainOfRelPlacements.Aggregate(coords1, TransformCoordinates);
+            return chainOfRelPlacements.Aggregate(coords1, TransformCoordinates);
         }
 
         /// <summary>
@@ -159,7 +161,26 @@ namespace MyIfcMethodsLibrary
         }
         #endregion
 
+        /// <summary>
+        /// Return the given coordinates but referenced to the given placement object.
+        /// </summary>
+        public static Func<List<double>, IIfcAxis2Placement3D, List<double>> TransformCoordinates = (coords, reference) =>
+        {
+            XbimVector3D p1 = reference.P[0];
+            XbimVector3D p2 = reference.P[1];
+            XbimVector3D p3 = reference.P[2];
 
+            //double x0 = reference.Location.Coordinates[0];
+            //double y0 = reference.Location.Coordinates[1];
+            //double z0 = reference.Location.Coordinates[2];
+
+            return new List<double>
+            {
+                reference.Location.Coordinates[0] + coords[0] * p1.X + coords[1] * p2.X + coords[2] * p3.X,
+                reference.Location.Coordinates[1] + coords[0] * p1.Y + coords[1] * p2.Y + coords[2] * p3.Y,
+                reference.Location.Coordinates[2] + coords[0] * p1.Z + coords[1] * p2.Z + coords[2] * p3.Z
+            };
+        };
 
         //TODO: Write a function or file to manage the correspondence between IFC entities and FEMA P-58 units and other properties. It might be useful to remember how to get a type from a string: https://docs.microsoft.com/en-us/dotnet/api/system.type.gettype?view=net-6.0
     }

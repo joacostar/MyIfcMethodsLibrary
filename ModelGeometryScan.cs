@@ -60,13 +60,13 @@ namespace MyIfcMethodsLibrary
         /// <returns>A multiline string with the element's Name and Ifc Type, and Ifc Type of the geometric representation.</returns>
         public static string GetElement3DRepresentations(IfcStore model)
         {
-            string output = "";
+            var output = new StringBuilder();
             var elementsWithRepresentationItem = ModelGeometryScanner(model);
             foreach (ElementRepresentation er in elementsWithRepresentationItem)
             {
-                output += $"{er.Element.GlobalId},{er.Element.Name},{er.Element.ExpressType},{er.RepresentationItem.ExpressType}\n";
+                output.AppendLine($"{er.Element.GlobalId},{er.Element.Name},{er.Element.ExpressType},{er.RepresentationItem.ExpressType}");
             }
-            return output;
+            return output.ToString();
         }
 
         /// <summary>

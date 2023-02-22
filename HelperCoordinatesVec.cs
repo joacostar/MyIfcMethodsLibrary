@@ -27,7 +27,7 @@ namespace MyIfcMethodsLibrary
             // (1)-------------------(2)
             double xdim = profile.XDim;
             double ydim = profile.YDim;
-
+            
             double[] xs = new double[] { -xdim / 2, xdim / 2, xdim / 2, -xdim / 2 };
             double[] ys = new double[] { -ydim / 2, -ydim / 2, ydim / 2, ydim / 2 };
             //int numVer = xs.Length; //4 vertices
@@ -86,7 +86,7 @@ namespace MyIfcMethodsLibrary
                 //    zt[i] = z0 + xs[i] * p1.Z + ys[i] * p2.Z + zs[i] * p3.Z;
                 //}
                 var xt = xs.Zip(ys, (xsi, ysi) => x0 + xsi * p1.X + ysi * p2.X).Zip(zs, (xti, zsi) => xti + zsi * p3.X) as double[];
-                var yt = xs.Zip(ys, (xsi, ysi) => y0 + xsi * p1.Y + ysi * p2.Y).Zip(zs, (xti, zsi) => xti + zsi * p3.Y) as double[];
+                var yt = xs.Zip(ys, (xsi, ysi) => y0 + xsi * p1.Y + ysi * p2.Y).Zip(zs, (xti, zsi) => xti + zsi * p3.Y) as double[];                
                 var zt = xs.Zip(ys, (xsi, ysi) => z0 + xsi * p1.Z + ysi * p2.Z).Zip(zs, (xti, zsi) => xti + zsi * p3.Z) as double[];
 
                 output = new List<double[]> { xt, yt, zt };
