@@ -97,6 +97,7 @@
     <Compile Include="GlobalSuppressions.cs" />
     <Compile Include="HelperContainers.cs" />
     <Compile Include="HelperCoordinates.cs" />
+    <Compile Include="HelperCoordinatesVec.cs" />
     <Compile Include="HelperQuantities.cs" />
     <Compile Include="ModelGeometryScan.cs" />
     <Compile Include="MyIfcMethods.cs" />
