@@ -59,7 +59,7 @@ namespace MyIfcMethodsLibrary
         /// <param name="ifcObject"></param>
         /// <param name="quantityName"></param>
         /// <returns></returns>
-        public static (double, string) GetIfcQuantityWithName<T>(IfcStore model, IIfcObject ifcObject, string quantityName) where T : IIfcPhysicalSimpleQuantity
+        public static (double, string) GetIfcQuantityWithName<T>(Dictionary<string, string> defaultUnits, IIfcObject ifcObject, string quantityName) where T : IIfcPhysicalSimpleQuantity
         {
             //TODO: Integrate the output of default unit for both cases
             if (ifcObject is IIfcFlowSegment || ifcObject is IIfcCurtainWall)
@@ -119,21 +119,17 @@ namespace MyIfcMethodsLibrary
                         }
                         else
                         {
-                            //var project = HelperContainers.GetIfcProject(ifcObject as IIfcElement);
-                            //NOTE: The following assumes there is only one project in the IFC file
-                            var project = model.Instances.OfType<IIfcProject>().FirstOrDefault();
-
                             if (quantityName.ToUpper().Contains("LENGTH"))
                             {
-                                unitName = GetIfcUnitsAssignment(project, IfcUnitEnum.LENGTHUNIT);
+                                unitName = defaultUnits["LENGTH"];
                             }
                             else if (quantityName.ToUpper().Contains("AREA"))
                             {
-                                unitName = GetIfcUnitsAssignment(project, IfcUnitEnum.AREAUNIT);
+                                unitName = defaultUnits["AREA"];
                             }
                             else if (quantityName.ToUpper().Contains("VOLUME"))
                             {
-                                unitName = GetIfcUnitsAssignment(project, IfcUnitEnum.VOLUMEUNIT);
+                                unitName = defaultUnits["VOLUME"];
                             }
                             else
                             {
@@ -170,14 +166,14 @@ namespace MyIfcMethodsLibrary
             }
         }
 
-        public static (double, string) GetIfcQuantityWithName<T>(IfcStore model, string id, string quantityName) where T : IIfcPhysicalSimpleQuantity
-        {
-            var ifcObject = model.Instances.OfType<IIfcObject>().FirstOrDefault(e => e.GlobalId == id);
-            var quantityWithUnit = GetIfcQuantityWithName<T>(model, ifcObject, quantityName);
-            double measure = quantityWithUnit.Item1;
-            string unit = quantityWithUnit.Item2;
-            return (measure, unit);
-        }
+        //public static (double, string) GetIfcQuantityWithName<T>(IIfcProject project, string id, string quantityName) where T : IIfcPhysicalSimpleQuantity
+        //{
+        //    var ifcObject = model.Instances.OfType<IIfcObject>().FirstOrDefault(e => e.GlobalId == id);
+        //    var quantityWithUnit = GetIfcQuantityWithName<T>(project, ifcObject, quantityName);
+        //    double measure = quantityWithUnit.Item1;
+        //    string unit = quantityWithUnit.Item2;
+        //    return (measure, unit);
+        //}
 
 
         #region MethodsForUnits
