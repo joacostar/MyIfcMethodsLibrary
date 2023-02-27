@@ -21,7 +21,9 @@ namespace MyIfcMethodsLibrary
             var productsAndSolidModels = ModelGeometryScan.ModelGeometryScanner(model)
                 .Select(er =>
                 {
-                    //TODO: use a filter ("Where")
+                    //TODO: use a filter ("Where"). Also, I shouldn't be calling the geometry store at every element of the collection. Separate the treatment and then concatenate the two subcollections.
+                    //TODO: have an attribute to know whether the geometry was obtained from parametric IFC entities or from the generated
+                    //bounding boxes.
                     if (er.RepresentationItem is IIfcExtrudedAreaSolid extrudedAreaSolid && extrudedAreaSolid.SweptArea is IIfcRectangleProfileDef)
                     {
                         var coordinates = HelperCoordinates.GetRectProfileGlobalCoordinates(er.Element, extrudedAreaSolid);
