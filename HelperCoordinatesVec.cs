@@ -85,11 +85,11 @@ namespace MyIfcMethodsLibrary
                 //    yt[i] = y0 + xs[i] * p1.Y + ys[i] * p2.Y + zs[i] * p3.Y;
                 //    zt[i] = z0 + xs[i] * p1.Z + ys[i] * p2.Z + zs[i] * p3.Z;
                 //}
-                var xt = xs.Zip(ys, (xsi, ysi) => x0 + xsi * p1.X + ysi * p2.X).Zip(zs, (xti, zsi) => xti + zsi * p3.X) as double[];
-                var yt = xs.Zip(ys, (xsi, ysi) => y0 + xsi * p1.Y + ysi * p2.Y).Zip(zs, (xti, zsi) => xti + zsi * p3.Y) as double[];                
-                var zt = xs.Zip(ys, (xsi, ysi) => z0 + xsi * p1.Z + ysi * p2.Z).Zip(zs, (xti, zsi) => xti + zsi * p3.Z) as double[];
+                var xt = xs.Zip(ys, (xsi, ysi) => x0 + xsi * p1.X + ysi * p2.X).Zip(zs, (xti, zsi) => xti + zsi * p3.X);
+                var yt = xs.Zip(ys, (xsi, ysi) => y0 + xsi * p1.Y + ysi * p2.Y).Zip(zs, (xti, zsi) => xti + zsi * p3.Y);         
+                var zt = xs.Zip(ys, (xsi, ysi) => z0 + xsi * p1.Z + ysi * p2.Z).Zip(zs, (xti, zsi) => xti + zsi * p3.Z);
 
-                output = new List<double[]> { xt, yt, zt };
+                output = new List<double[]> { xt.ToArray(), yt.ToArray(), zt.ToArray() };
             }
             else
             {
@@ -180,19 +180,37 @@ namespace MyIfcMethodsLibrary
         /// </summary>
         readonly static Func<double[], IIfcAxis2Placement3D, double[]> TransformCoordinates = (coords, reference) =>
         {
-            XbimVector3D p1 = reference.P[0];
-            XbimVector3D p2 = reference.P[1];
-            XbimVector3D p3 = reference.P[2];
+            //XbimVector3D p1 = reference.P[0];
+            //XbimVector3D p2 = reference.P[1];
+            //XbimVector3D p3 = reference.P[2];
+            //double p1X = reference.P[0].X;
+            //double p1Y = reference.P[0].Y;
+            //double p1Z = reference.P[0].Z;
+            //double p2X = reference.P[1].X;
+            //double p2Y = reference.P[1].Y;
+            //double p2Z = reference.P[1].Z;
+            //double p3X = reference.P[2].X;
+            //double p3Y = reference.P[2].Y;
+            //double p3Z = reference.P[2].Z;
+            //double coords0 = coords[0];
+            //double coords1 = coords[1];
+            //double coords2 = coords[2];
 
             //double x0 = reference.Location.Coordinates[0];
             //double y0 = reference.Location.Coordinates[1];
             //double z0 = reference.Location.Coordinates[2];
-            //TODO: use ZIP
+            //TODO: use some sort of matrix multiplication for this
             return new double[]
             {
-                reference.Location.Coordinates[0] + coords[0] * p1.X + coords[1] * p2.X + coords[2] * p3.X,
-                reference.Location.Coordinates[1] + coords[0] * p1.Y + coords[1] * p2.Y + coords[2] * p3.Y,
-                reference.Location.Coordinates[2] + coords[0] * p1.Z + coords[1] * p2.Z + coords[2] * p3.Z
+                //reference.Location.Coordinates[0] + coords[0] * p1.X + coords[1] * p2.X + coords[2] * p3.X,
+                //reference.Location.Coordinates[1] + coords[0] * p1.Y + coords[1] * p2.Y + coords[2] * p3.Y,
+                //reference.Location.Coordinates[2] + coords[0] * p1.Z + coords[1] * p2.Z + coords[2] * p3.Z
+                //reference.Location.Coordinates[0] + coords0 * p1X + coords1 * p2X + coords2 * p3X,
+                //reference.Location.Coordinates[1] + coords0 * p1Y + coords1 * p2Y + coords2 * p3Y,
+                //reference.Location.Coordinates[2] + coords0 * p1Z + coords1 * p2Z + coords2 * p3Z
+                reference.Location.Coordinates[0] + coords[0] * reference.P[0].X + coords[1] * reference.P[1].X + coords[2] * reference.P[2].X,
+                reference.Location.Coordinates[1] + coords[0] * reference.P[0].Y + coords[1] * reference.P[1].Y + coords[2] * reference.P[2].Y,
+                reference.Location.Coordinates[2] + coords[0] * reference.P[0].Z + coords[1] * reference.P[1].Z + coords[2] * reference.P[2].Z
             };
             //Do something like below and see if it's faster
             //var xt = xs.Zip(ys, (xsi, ysi) => x0 + xsi * p1.X + ysi * p2.X).Zip(zs, (xti, zsi) => xti + zsi * p3.X) as double[];
