@@ -41,18 +41,18 @@ namespace MyIfcMethodsLibrary
             return elementsAndExtrudedRectangles.Concat(elementsAndOtherSolids);
         }
 
-        static Func<ElementRepresentation, bool> IsExtrudedRectangle = e
+        static bool IsExtrudedRectangle(ElementRepresentation e)
             => e.RepresentationItem is IIfcExtrudedAreaSolid extrudedAreaSolid
                 && extrudedAreaSolid.SweptArea is IIfcRectangleProfileDef;
 
-        static Func<ElementRepresentation, (IIfcElement, List<double>)> GetRectangleBounds = e =>
+        static (IIfcElement, List<double>) GetRectangleBounds(ElementRepresentation e)
         {
             double Lx, Ly, thickness, length;
             var extrudedAreaSolid = e.RepresentationItem as IIfcExtrudedAreaSolid;
             var coordinates = HelperCoordinates.GetRectProfileGlobalCoordinates(e.Element, extrudedAreaSolid);
             var coords_1 = coordinates[0];
             var coords_2 = coordinates[1];
-            var coords_3 = coordinates[2];
+            //var coords_3 = coordinates[2];
             var coords_4 = coordinates[3];
             double dx14 = coords_1[0] - coords_4[0];
             double dy14 = coords_1[1] - coords_4[1];
@@ -68,9 +68,9 @@ namespace MyIfcMethodsLibrary
             Lx = length * Math.Pow(costheta, 2);
             Ly = length * (1 - Math.Pow(costheta, 2));
             return (e.Element, new List<double> { length, thickness, Lx, Ly });
-        };
+        }
 
-        static Func<ElementRepresentation, IEnumerable<XbimShapeInstance>, (IIfcElement, List<double>)> GetOtherSolidBounds = (e, shapes) =>
+        static (IIfcElement, List<double>) GetOtherSolidBounds(ElementRepresentation e, IEnumerable<XbimShapeInstance> shapes)
         {
             double Lx, Ly, thickness, length;
             var shape = shapes
@@ -89,7 +89,7 @@ namespace MyIfcMethodsLibrary
             {
                 return (e.Element, new List<double> { 0 });
             }
-        };
+        }
 
         public static string GetRectanglesInText(IfcStore model) {
             
