@@ -77,7 +77,7 @@ namespace MyIfcMethodsLibrary
                     double propertyValue = (double)elementProperty.NominalValue.Value;
                     if (elementProperty.Unit is IIfcUnit propertyUnit)
                         return (propertyValue, propertyUnit.FullName);
-                    else
+                    else//TODO: return whether it is lengt default or area default unit
                         return (propertyValue, "default unit");
                 }
                 else
