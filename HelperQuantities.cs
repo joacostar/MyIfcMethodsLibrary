@@ -76,9 +76,16 @@ namespace MyIfcMethodsLibrary
                 {
                     double propertyValue = (double)elementProperty.NominalValue.Value;
                     if (elementProperty.Unit is IIfcUnit propertyUnit)
+                    {
                         return (propertyValue, propertyUnit.FullName);
-                    else//TODO: return whether it is lengt default or area default unit
-                        return (propertyValue, "default unit");
+                    }
+                    else //Unit has been omitted in the definition -> resort to project's default
+                    {
+                        string defaultUnit = ifcObject is IIfcFlowSegment
+                                                ? defaultUnits["LENGTH"]
+                                                : defaultUnits["AREA"];
+                        return (propertyValue, defaultUnit);
+                    }
                 }
                 else
                 {
@@ -105,36 +112,76 @@ namespace MyIfcMethodsLibrary
                         var q = (IIfcPhysicalSimpleQuantity)quantities.FirstOrDefault();
 
                         // Get units
-                        if (q.Unit is IIfcContextDependentUnit contextDependentUnit)
+                        if (q.Unit != null)
                         {
-                            unitName = contextDependentUnit.Name;
+                            switch (q.Unit)
+                            {
+                                case IIfcContextDependentUnit contextDependentUnit:
+                                    unitName = contextDependentUnit.Name;
+                                    break;
+                                case IIfcConversionBasedUnit conversionBasedUnit:
+                                    unitName = $"{conversionBasedUnit.Name} {conversionBasedUnit.ConversionFactor.ValueComponent}";
+                                    break;
+                                case IIfcSIUnit siUnit:
+                                    unitName = $"{siUnit.Name} {siUnit.Prefix.Value}";
+                                    break;
+                                case IIfcDerivedUnit derivedUnit:
+                                    //The UnitType attribute is just the type of unit, like ACCELERATIONUNIT
+                                    //This unit entity has subcomponents, like [m] and [s] with exponents.
+                                    //I don't expect this kind of unit be used in a quantity set, thus I'm only
+                                    //outputting its type for reference.
+                                    unitName = $"{derivedUnit.UnitType}";
+                                    break;
+                                default: //No other relevant types in the schema
+                                    unitName = "Unit type not recognized";
+                                    break;
+                            }
                         }
-                        else if (q.Unit is IIfcConversionBasedUnit conversionBasedUnit)
+                        //if (q.Unit is IIfcContextDependentUnit contextDependentUnit)
+                        //{
+                        //    unitName = contextDependentUnit.Name;
+                        //}
+                        //else if (q.Unit is IIfcConversionBasedUnit conversionBasedUnit)
+                        //{
+                        //    unitName = $"{conversionBasedUnit.Name} {conversionBasedUnit.ConversionFactor.ValueComponent}";
+                        //}
+                        //else if (q.Unit is IIfcSIUnit siUnit)
+                        //{
+                        //    unitName = $"{siUnit.Name} {siUnit.Prefix.Value}";
+                        //}
+                        else //Unit has been omitted in the definition -> resort to project's default
                         {
-                            unitName = $"{conversionBasedUnit.Name} {conversionBasedUnit.ConversionFactor.ValueComponent}";
-                        }
-                        else if (q.Unit is IIfcSIUnit siUnit)
-                        {
-                            unitName = $"{siUnit.Name} {siUnit.Prefix.Value}";
-                        }
-                        else
-                        {
-                            if (quantityName.ToUpper().Contains("LENGTH"))
+                            switch (quantityName)
                             {
-                                unitName = defaultUnits["LENGTH"];
+                                case string x when x.ToUpper().Contains("LENGTH"):
+                                    unitName = defaultUnits["LENGTH"];
+                                    break;
+                                case string x when x.ToUpper().Contains("AREA"):
+                                    unitName = defaultUnits["AREA"];
+                                    break;
+                                case string x when x.ToUpper().Contains("VOLUME"):
+                                    unitName = defaultUnits["VOLUME"];
+                                    break;
+                                default:
+                                    unitName = $"Project's default {q.ExpressType} unit type";
+                                    break;
                             }
-                            else if (quantityName.ToUpper().Contains("AREA"))
-                            {
-                                unitName = defaultUnits["AREA"];
-                            }
-                            else if (quantityName.ToUpper().Contains("VOLUME"))
-                            {
-                                unitName = defaultUnits["VOLUME"];
-                            }
-                            else
-                            {
-                                unitName = $"Project's {q.ExpressType} unit type";
-                            }
+                            //if (quantityName.ToUpper().Contains("LENGTH"))
+                            //{
+                            //    unitName = defaultUnits["LENGTH"];
+                            //}
+                            //else if (quantityName.ToUpper().Contains("AREA"))
+                            //{
+                            //    unitName = defaultUnits["AREA"];
+                            //}
+                            //else if (quantityName.ToUpper().Contains("VOLUME"))
+                            //{
+                            //    unitName = defaultUnits["VOLUME"];
+                            //}
+                            //else
+                            //{
+                            //    unitName = $"Project's {q.ExpressType} unit type";
+                            //}
                         }
 
                         // Get the measurement value.

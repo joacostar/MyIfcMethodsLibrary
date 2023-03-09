@@ -168,7 +168,7 @@ namespace MyIfcMethodsLibrary
         /// <summary>
         /// Return the given coordinates but referenced to the given placement object.
         /// </summary>
-        public static Func<List<double>, IIfcAxis2Placement3D, List<double>> TransformCoordinates = (coords, reference) =>
+        public static List<double> TransformCoordinates(List<double> coords, IIfcAxis2Placement3D reference)
         {
             XbimVector3D p1 = reference.P[0];
             XbimVector3D p2 = reference.P[1];
@@ -187,7 +187,7 @@ namespace MyIfcMethodsLibrary
                 //reference.Location.Coordinates[1] + coords[0] * reference.P[0].Y + coords[1] * reference.P[1].Y + coords[2] * reference.P[2].Y,
                 //reference.Location.Coordinates[2] + coords[0] * reference.P[0].Z + coords[1] * reference.P[1].Z + coords[2] * reference.P[2].Z
             };
-        };
+        }
 
         //TODO: Write a function or file to manage the correspondence between IFC entities and FEMA P-58 units and other properties. It might be useful to remember how to get a type from a string: https://docs.microsoft.com/en-us/dotnet/api/system.type.gettype?view=net-6.0
     }

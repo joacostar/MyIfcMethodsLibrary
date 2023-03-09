@@ -14,21 +14,29 @@ namespace MyIfcMethodsLibrary
     public class ExtrudedElements
     {
         /// <summary>
-        /// Function returns a sequence with all the IfcElements with a 3D representation. If the element is an IfcExtrudedAreaSolid with an IfcRectangularProfileDef, it gives also the length and thickness of the cross-section, and the portions of the length along global X and Y directions.
+        /// Function returns a sequence with all the IfcElements with a 3D representation.
+        /// If the element is an IfcExtrudedAreaSolid with an IfcRectangularProfileDef, it gives also the length and thickness of the cross-section, and the portions of the length along global X and Y directions.
         /// </summary>
         /// <param name="model">IfcStore instance</param>
         /// <returns>Sequence of (IfcElement, list of numbers)</returns>
-        //TODO: This does not consider the orientation that a mapped item can have, possibly giving the wrong orientation. Need to use the cartesian operation that comes with mapped items.
-        //TODO: Some wall elements might have an arbitrary polygon defining their cross-section, even though they are essentially rectangular. this happens when walls meeting at non rectangular angles are exported from revit. Need to write a function that finds the largest segment of the polygon and identify it as the length, with its orientation.
+        //TODO: This does not consider the orientation that a mapped item can have, possibly giving the wrong orientation.
+        //Need to use the cartesian operation that comes with mapped items.
+        //TODO: Some wall elements might have an arbitrary polygon defining their cross-section,
+        //even though they are essentially rectangular. this happens when walls meeting at non rectangular angles
+        //are exported from revit.
+        //Need to write a function that finds the largest segment of the polygon and identify it as the length, with its orientation.
         public static IEnumerable<(IIfcElement, List<double>)> Get3DRepresentationPlanBounds(IfcStore model)
         {
-            var productsAndSolidModels = ModelGeometryScanner(model);
+            var productsAndSolidModels = ModelGeometryScan.ParametricIfcGeometryInModel(model);
             var elementsAndExtrudedRectangles = productsAndSolidModels
-                                                .Where(IsExtrudedRectangle)
-                                                .Select(GetRectangleBounds);
+                                                    .Where(IsExtrudedRectangle)
+                                                    .Select(GetRectangleBounds);
             var otherSolids = productsAndSolidModels
                                 .Where(er => !IsExtrudedRectangle(er));
+
             IEnumerable<(IIfcElement, List<double>)> elementsAndOtherSolids;
+            IEnumerable<(IIfcElement, List<double>)> curtainWallsAndPlates;
+            var curtainWalls = model.Instances.OfType<IIfcCurtainWall>();
 
             //If representation is not an extruded area solid with rectangular profile
             //we use the geometry created for visualization, if it exists
@@ -37,8 +45,10 @@ namespace MyIfcMethodsLibrary
                 var shapes = geom.ShapeInstances;
                 elementsAndOtherSolids = otherSolids
                                             .Select(er => GetOtherSolidBounds(er, shapes));
+
+                curtainWallsAndPlates = curtainWalls.Select(cw => GetCurtainWallBounds(cw, shapes));
             }
-            return elementsAndExtrudedRectangles.Concat(elementsAndOtherSolids);
+            return elementsAndExtrudedRectangles.Concat(elementsAndOtherSolids).Concat(curtainWallsAndPlates);
         }
 
         static bool IsExtrudedRectangle(ElementRepresentation e)
@@ -91,6 +101,82 @@ namespace MyIfcMethodsLibrary
             }
         }
 
+        /// <summary>
+        /// Return the X, Y, Z coordinates of a curtain wall's center of gravity,
+        /// computed from the center of its constituents plate elements, plus the
+        /// distance between min and max coordinates along X, Y, and Z axes.
+        /// </summary>
+        /// <param name="curtainWall"></param>
+        /// <returns></returns>
+        public static List<double> GetIfcCurtainWallCentroidAndProjections(IIfcCurtainWall curtainWall, IEnumerable<XbimShapeInstance> shapes)
+        {
+            XbimShapeInstance shape;
+
+            var plates = curtainWall
+                            .IsDecomposedBy
+                            .FirstOrDefault()
+                            .RelatedObjects
+                            .OfType<IIfcPlate>();
+
+            List<XbimShapeInstance> plateShapes = new List<XbimShapeInstance>();
+
+            foreach (var plate in plates)
+            {
+                shape = shapes
+                        .Where(s => s.IfcProductLabel == plate.EntityLabel)
+                        .FirstOrDefault();
+                plateShapes.Add(shape);
+            }
+
+            return GetEquivalentCentroidAndProjectionsFromShapes(plateShapes);
+        }
+
+        public static List<double> GetEquivalentCentroidAndProjectionsFromShapes(IEnumerable<XbimShapeInstance> shapes)
+        {
+            double Xmin = double.PositiveInfinity;
+            double Xmax = double.NegativeInfinity;
+            double Ymin = double.PositiveInfinity;
+            double Ymax = double.NegativeInfinity;
+            double Zmin = double.PositiveInfinity;
+            double Zmax = double.NegativeInfinity;
+            XbimPoint3D centroid;
+            double Lx;
+            double Ly;
+            double Lz;
+
+            foreach (XbimShapeInstance shape in shapes)
+            {//TODO: the centroid coordinates need to apply the Transformation to get its world coordinates!
+                //otherwise these are just local coords!
+                centroid = shape.BoundingBox.Centroid();
+                Lx = shape.BoundingBox.SizeX;
+                Ly = shape.BoundingBox.SizeY;
+                Lz = shape.BoundingBox.SizeZ;
+                Xmin = Math.Min(Xmin, centroid.X - Lx / 2);
+                Xmax = Math.Max(Xmax, centroid.X + Lx / 2);
+                Ymin = Math.Min(Ymin, centroid.Y - Ly / 2);
+                Ymax = Math.Max(Ymax, centroid.Y + Ly / 2);
+                Zmin = Math.Min(Zmin, centroid.Z - Lz / 2);
+                Zmax = Math.Max(Zmax, centroid.Z + Lz / 2);
+            }
+            double lengthX = Xmax - Xmin;
+            double lengthY = Ymax - Ymin;
+            double lengthZ = Zmax - Zmin;
+            double Xcg = (Xmin + Xmax) / 2;
+            double Ycg = (Ymin + Ymax) / 2;
+            double Zcg = (Zmin + Zmax) / 2;
+
+            return new List<double> { Xcg, Ycg, Zcg, lengthX, lengthY, lengthZ };
+        }
+
+        public static (IIfcElement, List<double>) GetCurtainWallBounds(IIfcCurtainWall cw, IEnumerable<XbimShapeInstance> shapes)
+        {
+            var x = GetIfcCurtainWallCentroidAndProjections(cw, shapes);
+            double length = Math.Max(x[3], x[4]);
+            double thickness = Math.Min(x[3], x[4]);
+            double Lx = x[3];
+            double Ly = x[4];
+            return (cw, new List<double> {length, thickness, Lx, Ly});
+        }
         public static string GetRectanglesInText(IfcStore model) {
             
             var productsAndSolidModels = Get3DRepresentationPlanBounds(model);
