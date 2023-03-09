@@ -107,10 +107,10 @@ namespace MyIfcMethodsLibrary
 
         public static IfcGeometricProjectionEnum ModelView = IfcGeometricProjectionEnum.MODEL_VIEW;
 
-        public struct ElementRepresentation
+        public class ElementRepresentation
         {
-            public IIfcElement Element;
-            public IIfcRepresentationItem RepresentationItem;
+            public IIfcElement Element { get; set; }
+            public IIfcRepresentationItem RepresentationItem { get; set; }            
             public ElementRepresentation(IIfcElement element, IIfcRepresentationItem item)
             {
                 Element = element;
