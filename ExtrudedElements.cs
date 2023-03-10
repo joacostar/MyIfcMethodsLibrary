@@ -140,14 +140,21 @@ namespace MyIfcMethodsLibrary
             double Zmin = double.PositiveInfinity;
             double Zmax = double.NegativeInfinity;
             XbimPoint3D centroid;
+            XbimPoint3D minVertex;
+            XbimPoint3D maxVertex;
+            XbimMatrix3D transformation;
             double Lx;
             double Ly;
             double Lz;
+            List<(XbimPoint3D, XbimPoint3D)> vertices = new List<(XbimPoint3D, XbimPoint3D)>();
 
             foreach (XbimShapeInstance shape in shapes)
             {//TODO: the centroid coordinates need to apply the Transformation to get its world coordinates!
                 //otherwise these are just local coords!
+                //NOT WORKING PROPERLY
+                transformation = shape.Transformation;
                 centroid = shape.BoundingBox.Centroid();
+                //centroid = XbimPoint3D.Multiply(shape.BoundingBox.Centroid(), transformation);
                 Lx = shape.BoundingBox.SizeX;
                 Ly = shape.BoundingBox.SizeY;
                 Lz = shape.BoundingBox.SizeZ;
@@ -157,7 +164,28 @@ namespace MyIfcMethodsLibrary
                 Ymax = Math.Max(Ymax, centroid.Y + Ly / 2);
                 Zmin = Math.Min(Zmin, centroid.Z - Lz / 2);
                 Zmax = Math.Max(Zmax, centroid.Z + Lz / 2);
+                minVertex = XbimPoint3D.Multiply(new XbimPoint3D(Xmin, Ymin, Zmin), transformation);
+                maxVertex = XbimPoint3D.Multiply(new XbimPoint3D(Ymax, Zmax, Zmax), transformation);
+                vertices.Add((minVertex, maxVertex));
             }
+
+            Xmin = double.PositiveInfinity;
+            Xmax = double.NegativeInfinity;
+            Ymin = double.PositiveInfinity;
+            Ymax = double.NegativeInfinity;
+            Zmin = double.PositiveInfinity;
+            Zmax = double.NegativeInfinity;
+
+            foreach (var (a, b) in vertices)
+            {
+                Xmin = Math.Min(Xmin, Math.Min(a.X, b.X));
+                Xmax = Math.Max(Xmax, Math.Max(a.X, b.X));
+                Ymin = Math.Min(Ymin, Math.Min(a.Y, b.Y));
+                Ymax = Math.Max(Ymax, Math.Max(a.Y, b.Y));
+                Zmin = Math.Min(Zmin, Math.Min(a.Z, b.Z));
+                Zmax = Math.Max(Zmax, Math.Max(a.Z, b.Z));
+            }            
+            
             double lengthX = Xmax - Xmin;
             double lengthY = Ymax - Ymin;
             double lengthZ = Zmax - Zmin;
