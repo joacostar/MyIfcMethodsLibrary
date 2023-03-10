@@ -36,20 +36,34 @@ namespace MyIfcMethodsLibrary
 
             IEnumerable<(IIfcElement, List<double>)> elementsAndOtherSolids;
             IEnumerable<(IIfcElement, List<double>)> curtainWallsAndPlates;
+            IEnumerable<(IIfcElement, List<double>)> correctedWalls;
             var curtainWalls = model.Instances.OfType<IIfcCurtainWall>();
 
             //If representation is not an extruded area solid with rectangular profile
             //we use the geometry created for visualization, if it exists
+            //TODO: the bounding boxes do not account for global position and rotation of the shape!!
             using (var geom = model.GeometryStore.BeginRead())
             {
                 var shapes = geom.ShapeInstances;
                 elementsAndOtherSolids = otherSolids
-                                            .Select(er => GetOtherSolidBounds(er, shapes));
+                                            .Select(er => GetShapeInstanceBounds(er, shapes));
 
                 //Curtain walls are treated differently because they are an assembly
-                curtainWallsAndPlates = curtainWalls.Select(cw => GetCurtainWallBounds(cw, shapes));
+                //They are not in the first enumerable because they do not have a 3D representation directly
+                //associated to the semantic entity IfcCurtainWall.
+                curtainWallsAndPlates = curtainWalls
+                                            .Select(cw => GetCurtainWallBounds(cw, shapes));
+                //NOTE: this is a quick and dirty solution to quickly get the height of
+                //walls. I should armonize this later.
+                correctedWalls = elementsAndExtrudedRectangles
+                                                        .Where(e => IsWall(e.Item1))
+                                                        .Select(er => AddLengthZFromShapeInstance(er, shapes));
             }
-            return elementsAndExtrudedRectangles.Concat(elementsAndOtherSolids).Concat(curtainWallsAndPlates);
+            return elementsAndExtrudedRectangles
+                                    .Where(e => !IsWall(e.Item1))
+                                    .Concat(correctedWalls)
+                                    .Concat(elementsAndOtherSolids)
+                                    .Concat(curtainWallsAndPlates);
         }
 
         static bool IsExtrudedRectangle(ElementRepresentation e)
@@ -81,25 +95,61 @@ namespace MyIfcMethodsLibrary
             return (e.Element, new List<double> { length, thickness, Lx, Ly });
         }
 
-        static (IIfcElement, List<double>) GetOtherSolidBounds(ElementRepresentation e, IEnumerable<XbimShapeInstance> shapes)
+        static (IIfcElement, List<double>) GetShapeInstanceBounds(ElementRepresentation e, IEnumerable<XbimShapeInstance> shapes)
         {
-            double Lx, Ly, thickness, length;
+            double Lx, Ly, Lz, thickness, length;
             var shape = shapes
                         .Where(s => s.IfcProductLabel == e.Element.EntityLabel)
                         .FirstOrDefault();
 
             if (shape != null)
-            {//CAUTION: These Lx and Ly are not exactly the same as those above. TODO: harmonize this                                
-                Lx = shape.BoundingBox.SizeX;
-                Ly = shape.BoundingBox.SizeY;
-                length = -Math.Max(Lx, Ly);
-                thickness = -Math.Min(Lx, Ly);
-                return (e.Element, new List<double> { length, thickness, Lx, Ly });
+            {//CAUTION: These Lx and Ly are not exactly the same as those above. TODO: harmonize this
+                var data = GetEquivalentCentroidAndProjectionsFromSingleShape(shape);
+                Lx = data[3];
+                Ly = data[4];
+                Lz = data[5];
+                length = Math.Max(Lx, Ly);
+                thickness = Math.Min(Lx, Ly);
+                return (e.Element, new List<double> { length, thickness, Lx, Ly, Lz });
             }
             else
             {
                 return (e.Element, new List<double> { 0 });
             }
+        }
+
+        static (IIfcElement, List<double>) AddLengthZFromShapeInstance((IIfcElement, List<double>) productsAndSolid, IEnumerable<XbimShapeInstance> shapes)
+        {
+            var element = productsAndSolid.Item1;
+            
+            if (!IsWall(element))
+            {
+                return productsAndSolid;
+            }
+            else
+            {
+                var shape = shapes
+                                .Where(s => s.IfcProductLabel == element.EntityLabel)
+                                .FirstOrDefault();
+
+                if (shape != null)
+                {//CAUTION: These Lx and Ly are not exactly the same as those above. TODO: harmonize this
+                    var data = GetEquivalentCentroidAndProjectionsFromSingleShape(shape);
+                    double Lz = data[5];
+                    List<double> dataList = productsAndSolid.Item2;
+                    dataList.Add(Lz);
+                    return (element, dataList);
+                }
+                else
+                {
+                    return productsAndSolid;
+                }
+            }
+        }
+
+        static bool IsWall(IIfcElement element)
+        {
+            return (!(element is IIfcWall) || !(element is IIfcWallStandardCase));
         }
 
         /// <summary>
@@ -170,6 +220,36 @@ namespace MyIfcMethodsLibrary
         }
 
         /// <summary>
+        /// Return the World coordinates of the centroid and the
+        /// length along X, Y, and Z of a shape, based on its bounding box.
+        /// </summary>
+        /// <param name="shape">Instance of XbimShapeInstance</param>
+        /// <returns>A list of 6 doubles: 3 for the centroid coordinates, plus 3 for the lengths.</returns>
+        public static List<double> GetEquivalentCentroidAndProjectionsFromSingleShape(XbimShapeInstance shape)
+        {
+            (XbimPoint3D, XbimPoint3D) vertices = GetTransformedCorners(shape);
+
+            XbimPoint3D a = vertices.Item1;
+            XbimPoint3D b = vertices.Item2;
+
+            double Xmin = Math.Min(a.X, b.X);
+            double Xmax = Math.Max(a.X, b.X);
+            double Ymin = Math.Min(a.Y, b.Y);
+            double Ymax = Math.Max(a.Y, b.Y);
+            double Zmin = Math.Min(a.Z, b.Z);
+            double Zmax = Math.Max(a.Z, b.Z);
+
+            double lengthX = Xmax - Xmin;
+            double lengthY = Ymax - Ymin;
+            double lengthZ = Zmax - Zmin;
+            double Xcg = (Xmin + Xmax) / 2;
+            double Ycg = (Ymin + Ymax) / 2;
+            double Zcg = (Zmin + Zmax) / 2;
+
+            return new List<double> { Xcg, Ycg, Zcg, lengthX, lengthY, lengthZ };
+        }
+
+        /// <summary>
         /// Return the min and max vertices of a shape's bounding box in
         /// World coordinates, using the shape's transformation.
         /// </summary>
@@ -201,9 +281,10 @@ namespace MyIfcMethodsLibrary
             double thickness = Math.Min(x[3], x[4]);
             double Lx = x[3];
             double Ly = x[4];
+            double Lz = x[5];
             double Xcg = x[0];
             double Ycg = x[1];
-            return (cw, new List<double> {length, thickness, Lx, Ly, Xcg, Ycg});
+            return (cw, new List<double> {length, thickness, Lx, Ly, Lz, Xcg, Ycg});
         }
         public static string GetRectanglesInText(IfcStore model) {
             
