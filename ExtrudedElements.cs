@@ -286,34 +286,34 @@ namespace MyIfcMethodsLibrary
             double Ycg = x[1];
             return (cw, new List<double> {length, thickness, Lx, Ly, Lz, Xcg, Ycg});
         }
-        public static string GetRectanglesInText(IfcStore model) {
+        //public static string GetRectanglesInText(IfcStore model) {
             
-            var productsAndSolidModels = Get3DRepresentationPlanBounds(model);
-            string output = "";
+        //    var productsAndSolidModels = Get3DRepresentationPlanBounds(model);
+        //    string output = "";
 
-            foreach (var t in productsAndSolidModels)
-            {
-                string props;
-                if (t.Item2[0] == 0)
-                {
-                    props = "Not an IfcExtrudedAreaSolid";
-                }
-                else if (t.Item2[0] == -1)
-                {
-                    props = "IfcExtrudedAreaSolid but not an IfcRectanguleProfileDef";
-                }
-                else
-                {
-                    double length = t.Item2[0];
-                    double thickness = t.Item2[1];
-                    double Lx = t.Item2[2];
-                    double Ly = t.Item2[3];
-                    props = $"length = {length:0.###}, thickness = {thickness:0.###}, L on X = {Lx:0.###}, L on Y = {Ly:0.###}";
-                }
+        //    foreach (var t in productsAndSolidModels)
+        //    {
+        //        string props;
+        //        if (t.Item2[0] == 0)
+        //        {
+        //            props = "Not an IfcExtrudedAreaSolid";
+        //        }
+        //        else if (t.Item2[0] == -1)
+        //        {
+        //            props = "IfcExtrudedAreaSolid but not an IfcRectanguleProfileDef";
+        //        }
+        //        else
+        //        {
+        //            double length = t.Item2[0];
+        //            double thickness = t.Item2[1];
+        //            double Lx = t.Item2[2];
+        //            double Ly = t.Item2[3];
+        //            props = $"length = {length:0.###}, thickness = {thickness:0.###}, L on X = {Lx:0.###}, L on Y = {Ly:0.###}";
+        //        }
 
-                output += $"{t.Item1.GlobalId},{t.Item1.Name},{t.Item1.ExpressType},{props}\n";
-            }
-            return output;
-        }
+        //        output += $"{t.Item1.GlobalId},{t.Item1.Name},{t.Item1.ExpressType},{props}\n";
+        //    }
+        //    return output;
+        //}
     }
 }
