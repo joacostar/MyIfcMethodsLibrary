@@ -137,18 +137,7 @@ namespace MyIfcMethodsLibrary
                                     break;
                             }
                         }
-                        //if (q.Unit is IIfcContextDependentUnit contextDependentUnit)
-                        //{
-                        //    unitName = contextDependentUnit.Name;
-                        //}
-                        //else if (q.Unit is IIfcConversionBasedUnit conversionBasedUnit)
-                        //{
-                        //    unitName = $"{conversionBasedUnit.Name} {conversionBasedUnit.ConversionFactor.ValueComponent}";
-                        //}
-                        //else if (q.Unit is IIfcSIUnit siUnit)
-                        //{
-                        //    unitName = $"{siUnit.Name} {siUnit.Prefix.Value}";
-                        //}
+
                         else //Unit has been omitted in the definition -> resort to project's default
                         {
                             switch (quantityName)
@@ -166,33 +155,8 @@ namespace MyIfcMethodsLibrary
                                     unitName = $"Project's default {q.ExpressType} unit type";
                                     break;
                             }
-                            //if (quantityName.ToUpper().Contains("LENGTH"))
-                            //{
-                            //    unitName = defaultUnits["LENGTH"];
-                            //}
-                            //else if (quantityName.ToUpper().Contains("AREA"))
-                            //{
-                            //    unitName = defaultUnits["AREA"];
-                            //}
-                            //else if (quantityName.ToUpper().Contains("VOLUME"))
-                            //{
-                            //    unitName = defaultUnits["VOLUME"];
-                            //}
-                            //else
-                            //{
-                            //    unitName = $"Project's {q.ExpressType} unit type";
-                            //}
                         }
 
-                        // Get the measurement value.
-                        //The following works in C# 8.0 or greater only
-                        //return q switch
-                        //{
-                        //    IIfcQuantityLength length => (length.LengthValue, unitName),
-                        //    IIfcQuantityArea area => (area.AreaValue, unitName),
-                        //    IIfcQuantityVolume volume => (volume.VolumeValue, unitName),
-                        //    _ => (-3, "Quantity not a length, area, or volume.")
-                        //};
                         switch(q)
                         {
                             case IIfcQuantityLength length: return (length.LengthValue, unitName);
@@ -212,15 +176,6 @@ namespace MyIfcMethodsLibrary
                 }
             }
         }
-
-        //public static (double, string) GetIfcQuantityWithName<T>(IIfcProject project, string id, string quantityName) where T : IIfcPhysicalSimpleQuantity
-        //{
-        //    var ifcObject = model.Instances.OfType<IIfcObject>().FirstOrDefault(e => e.GlobalId == id);
-        //    var quantityWithUnit = GetIfcQuantityWithName<T>(project, ifcObject, quantityName);
-        //    double measure = quantityWithUnit.Item1;
-        //    string unit = quantityWithUnit.Item2;
-        //    return (measure, unit);
-        //}
 
 
         #region MethodsForUnits

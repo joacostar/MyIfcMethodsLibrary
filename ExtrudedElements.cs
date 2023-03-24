@@ -44,25 +44,28 @@ namespace MyIfcMethodsLibrary
             //TODO: the bounding boxes do not account for global position and rotation of the shape!!
             using (var geom = model.GeometryStore.BeginRead())
             {
-                var shapes = geom.ShapeInstances;
+                var shapesDict = geom.ShapeInstances
+                                        .GroupBy(s => s.IfcProductLabel)
+                                        .ToDictionary(group => group.Key, group => group.ToList());
+
                 elementsAndOtherSolids = otherSolids
-                                            .Select(er => GetShapeInstanceBounds(er, shapes));
+                                            .Select(er => GetShapeInstanceBounds(er, shapesDict));
 
                 //Curtain walls are treated differently because they are an assembly
                 //They are not in the first enumerable because they do not have a 3D representation directly
                 //associated to the semantic entity IfcCurtainWall.
                 curtainWallsAndPlates = curtainWalls
-                                            .Select(cw => GetCurtainWallBounds(cw, shapes));
+                                            .Select(cw => GetCurtainWallBounds(cw, shapesDict));
                 //NOTE: this is a quick and dirty solution to quickly get the height of
                 //walls. I should armonize this later.
                 correctedWalls = elementsAndExtrudedRectangles
                                                         .Where(e => IsWall(e.Item1))
-                                                        .Select(er => AddLengthZFromShapeInstance(er, shapes));
+                                                        .Select(er => AddLengthZFromShapeInstance(er, shapesDict));
             }
             return elementsAndExtrudedRectangles
-                                    .Where(e => !IsWall(e.Item1))
+                                    .Where(e => !IsWall(e.Item1) && !IsCurtainWall(e.Item1))
                                     .Concat(correctedWalls)
-                                    .Concat(elementsAndOtherSolids)
+                                    //.Concat(elementsAndOtherSolids)
                                     .Concat(curtainWallsAndPlates);
         }
 
@@ -95,16 +98,25 @@ namespace MyIfcMethodsLibrary
             return (e.Element, new List<double> { length, thickness, Lx, Ly });
         }
 
-        static (IIfcElement, List<double>) GetShapeInstanceBounds(ElementRepresentation e, IEnumerable<XbimShapeInstance> shapes)
+        static (IIfcElement, List<double>) GetShapeInstanceBounds(ElementRepresentation e, Dictionary<int, List<XbimShapeInstance>> shapesDict)
         {
             double Lx, Ly, Lz, thickness, length;
-            var shape = shapes
-                        .Where(s => s.IfcProductLabel == e.Element.EntityLabel)
-                        .FirstOrDefault();
+            var shapes = shapesDict[e.Element.EntityLabel];
+                        //.Where(s => s.IfcProductLabel == e.Element.EntityLabel)
+                        //.FirstOrDefault();
 
-            if (shape != null)
+            if (shapes != null)
             {//CAUTION: These Lx and Ly are not exactly the same as those above. TODO: harmonize this
-                var data = GetEquivalentCentroidAndProjectionsFromSingleShape(shape);
+                var data = new List<double>();
+                if (shapes.Count == 1)
+                {
+                    data = GetEquivalentCentroidAndProjectionsFromSingleShape(shapes[0]);
+                }
+                else
+                {
+                    data = GetEquivalentCentroidAndProjectionsFromShapes(shapes);
+                }
+                
                 Lx = data[3];
                 Ly = data[4];
                 Lz = data[5];
@@ -118,7 +130,7 @@ namespace MyIfcMethodsLibrary
             }
         }
 
-        static (IIfcElement, List<double>) AddLengthZFromShapeInstance((IIfcElement, List<double>) productsAndSolid, IEnumerable<XbimShapeInstance> shapes)
+        public static (IIfcElement, List<double>) AddLengthZFromShapeInstance((IIfcElement, List<double>) productsAndSolid, Dictionary<int, List<XbimShapeInstance>> shapesDict)
         {
             var element = productsAndSolid.Item1;
             
@@ -128,13 +140,20 @@ namespace MyIfcMethodsLibrary
             }
             else
             {
-                var shape = shapes
-                                .Where(s => s.IfcProductLabel == element.EntityLabel)
-                                .FirstOrDefault();
+                var shapes = shapesDict[element.EntityLabel];
 
-                if (shape != null)
+                if (shapes != null)
                 {//CAUTION: These Lx and Ly are not exactly the same as those above. TODO: harmonize this
-                    var data = GetEquivalentCentroidAndProjectionsFromSingleShape(shape);
+                    List<double> data;
+                    if (shapesDict.Count == 1)
+                    {
+                        data = GetEquivalentCentroidAndProjectionsFromSingleShape(shapes.FirstOrDefault());
+                    }
+                    else
+                    {
+                        data = GetEquivalentCentroidAndProjectionsFromShapes(shapes);
+                    }
+                    
                     double Lz = data[5];
                     List<double> dataList = productsAndSolid.Item2;
                     dataList.Add(Lz);
@@ -149,7 +168,12 @@ namespace MyIfcMethodsLibrary
 
         static bool IsWall(IIfcElement element)
         {
-            return (!(element is IIfcWall) || !(element is IIfcWallStandardCase));
+            return ((element is IIfcWall) || (element is IIfcWallStandardCase));
+        }
+
+        static bool IsCurtainWall(IIfcElement element)
+        {
+            return (element is IIfcCurtainWall);
         }
 
         /// <summary>
@@ -159,9 +183,9 @@ namespace MyIfcMethodsLibrary
         /// </summary>
         /// <param name="curtainWall"></param>
         /// <returns></returns>
-        public static List<double> GetIfcCurtainWallCentroidAndProjections(IIfcCurtainWall curtainWall, IEnumerable<XbimShapeInstance> shapes)
+        public static List<double> GetIfcCurtainWallCentroidAndProjections(IIfcCurtainWall curtainWall, Dictionary<int, List<XbimShapeInstance>> shapesDict)
         {
-            XbimShapeInstance shape;
+            List<XbimShapeInstance> shapes;
 
             var plates = curtainWall
                             .IsDecomposedBy
@@ -173,10 +197,8 @@ namespace MyIfcMethodsLibrary
 
             foreach (var plate in plates)
             {
-                shape = shapes
-                        .Where(s => s.IfcProductLabel == plate.EntityLabel)
-                        .FirstOrDefault();
-                plateShapes.Add(shape);
+                shapes = shapesDict[plate.EntityLabel];
+                plateShapes.Concat(shapes);
             }
 
             return GetEquivalentCentroidAndProjectionsFromShapes(plateShapes);
@@ -274,9 +296,9 @@ namespace MyIfcMethodsLibrary
             return (minVertex, maxVertex);
         }
 
-        public static (IIfcElement, List<double>) GetCurtainWallBounds(IIfcCurtainWall cw, IEnumerable<XbimShapeInstance> shapes)
+        public static (IIfcElement, List<double>) GetCurtainWallBounds(IIfcCurtainWall cw, Dictionary<int, List<XbimShapeInstance>> shapesDict)
         {
-            var x = GetIfcCurtainWallCentroidAndProjections(cw, shapes);
+            var x = GetIfcCurtainWallCentroidAndProjections(cw, shapesDict);
             double length = Math.Max(x[3], x[4]);
             double thickness = Math.Min(x[3], x[4]);
             double Lx = x[3];
@@ -286,34 +308,65 @@ namespace MyIfcMethodsLibrary
             double Ycg = x[1];
             return (cw, new List<double> {length, thickness, Lx, Ly, Lz, Xcg, Ycg});
         }
-        //public static string GetRectanglesInText(IfcStore model) {
-            
-        //    var productsAndSolidModels = Get3DRepresentationPlanBounds(model);
-        //    string output = "";
 
-        //    foreach (var t in productsAndSolidModels)
-        //    {
-        //        string props;
-        //        if (t.Item2[0] == 0)
-        //        {
-        //            props = "Not an IfcExtrudedAreaSolid";
-        //        }
-        //        else if (t.Item2[0] == -1)
-        //        {
-        //            props = "IfcExtrudedAreaSolid but not an IfcRectanguleProfileDef";
-        //        }
-        //        else
-        //        {
-        //            double length = t.Item2[0];
-        //            double thickness = t.Item2[1];
-        //            double Lx = t.Item2[2];
-        //            double Ly = t.Item2[3];
-        //            props = $"length = {length:0.###}, thickness = {thickness:0.###}, L on X = {Lx:0.###}, L on Y = {Ly:0.###}";
-        //        }
+        /// <summary>
+        /// Function returns a sequence with all the IfcElements with a 3D representation.
+        /// If the element is an IfcExtrudedAreaSolid with an IfcRectangularProfileDef, it gives also the length and thickness of the cross-section, and the portions of the length along global X and Y directions.
+        /// </summary>
+        /// <param name="model">IfcStore instance</param>
+        /// <returns>Sequence of (IfcElement, list of numbers)</returns>        
+        public static IEnumerable<(IIfcElement, List<double>)> Get3DRepresentationPlanBoundsGeometric(IfcStore model)
+        {
+            var productsAndSolidModels = ModelGeometryScan.ParametricIfcGeometryInModel(model);
+            //var elementsAndExtrudedRectangles = productsAndSolidModels
+            //                                        .Where(IsExtrudedRectangle)
+            //                                        .Select(GetRectangleBounds);
+            //var otherSolids = productsAndSolidModels
+            //                    .Where(er => !IsExtrudedRectangle(er));
 
-        //        output += $"{t.Item1.GlobalId},{t.Item1.Name},{t.Item1.ExpressType},{props}\n";
-        //    }
-        //    return output;
-        //}
+            IEnumerable<(IIfcElement, List<double>)> elementsAndSolids;
+            IEnumerable<(IIfcElement, List<double>)> curtainWallsAndPlates;
+            IEnumerable<(IIfcElement, List<double>)> correctedWalls;
+            var curtainWalls = model.Instances.OfType<IIfcCurtainWall>();
+
+            //If representation is not an extruded area solid with rectangular profile
+            //we use the geometry created for visualization, if it exists
+            //TODO: the bounding boxes do not account for global position and rotation of the shape!!
+            using (var geom = model.GeometryStore.BeginRead())
+            {
+                var shapesDict = geom.ShapeInstances
+                                        .GroupBy(s => s.IfcProductLabel)
+                                        .ToDictionary(group => group.Key, group => group.ToList());
+                //Dictionary<int, List<XbimShapeInstance>> shapesDict = new Dictionary<int, List<XbimShapeInstance>>();
+                                        //.ToDictionary(s => s.IfcProductLabel, s => s);
+                //foreach (var shape in shapes)
+                //{
+                //    shapesDict[shape.IfcProductLabel].Add(shape);
+                //}
+
+                elementsAndSolids = productsAndSolidModels
+                                            //.AsParallel()
+                                            .Select(er => GetShapeInstanceBounds(er, shapesDict));
+
+                //Curtain walls are treated differently because they are an assembly
+                //They are not in the first enumerable because they do not have a 3D representation directly
+                //associated to the semantic entity IfcCurtainWall.
+                curtainWallsAndPlates = curtainWalls
+                                            //.AsParallel()
+                                            .Select(cw => GetCurtainWallBounds(cw, shapesDict));
+                //NOTE: this is a quick and dirty solution to quickly get the height of
+                //walls. I should armonize this later.
+                correctedWalls = elementsAndSolids
+                                            //.AsParallel()
+                                            .Where(e => IsWall(e.Item1))
+                                            .Select(er => AddLengthZFromShapeInstance(er, shapesDict));
+            }
+            return elementsAndSolids
+                                    .Where(e => !IsWall(e.Item1) && !IsCurtainWall(e.Item1))
+                                    .Concat(correctedWalls)
+                                    //.Concat(elementsAndOtherSolids)
+                                    .Concat(curtainWallsAndPlates);
+        }
+
     }
 }
