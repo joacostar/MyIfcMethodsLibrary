@@ -1,7 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics.Tracing;
 using System.Linq;
 using System.Text;
+using Xbim.Common;
 using Xbim.Ifc;
 using Xbim.Ifc4.Interfaces;
 
@@ -78,29 +80,54 @@ namespace MyIfcMethodsLibrary
         /// <typeparam name="T">Type of elements to return in the list of contained elements.</typeparam>
         /// <param name="storey">IfcBuildingStorey instance.</param>
         /// <returns>List of <T> instances.</returns>
-        public static List<T> GetStoreyProducts<T>(IIfcBuildingStorey storey)
+        public static IEnumerable<T> GetStoreyProducts<T>(IIfcBuildingStorey storey) where T : IPersistEntity
         {
-            if (storey.ContainsElements != null)
+            var containedInStorey = storey.ContainsElements != null
+                                    ? storey.ContainsElements.FirstOrDefault().RelatedElements.OfType<T>()
+                                    : null;
+
+            var containedInSpaces = storey.IsDecomposedBy
+                                            .FirstOrDefault<IIfcRelAggregates>()?
+                                            .RelatedObjects
+                                            .Select(s => s as IIfcSpace)
+                                            .Where(s => s.ContainsElements.FirstOrDefault() != null)
+                                            .SelectMany(s => s.ContainsElements
+                                                                .FirstOrDefault()
+                                                                .RelatedElements
+                                                                .OfType<T>());
+
+            if (containedInStorey != null && containedInSpaces != null)
             {
-                return storey.ContainsElements.FirstOrDefault().RelatedElements.OfType<T>().ToList();
+                return containedInStorey.Concat(containedInSpaces);
+            }
+            else if (containedInStorey != null && containedInSpaces == null)
+            {
+                return containedInStorey;
             }
             else
             {
-                return new List<T>();
+                return containedInSpaces;
             }
         }
 
-        public static Dictionary<string, List<IIfcProduct>> GetStoreyNamesProducts(List<IIfcBuildingStorey> storeys)
+        public static Dictionary<IIfcBuildingStorey, IEnumerable<T>> GetStoreysAndEntities<T>(IEnumerable<IIfcBuildingStorey> storeys) where T : IPersistEntity
         {
-            var storeyProducts = new Dictionary<string, List<IIfcProduct>>();
+            return storeys
+                .ToDictionary(s => s, s => GetStoreyProducts<T>(s));
+        }
 
-            foreach (var storey in storeys)
+        public static Dictionary<T, IIfcBuildingStorey> GetEntitiesFromStoreys<T>(IEnumerable<IIfcBuildingStorey> storeys) where T : IPersistEntity
+        {
+            List<(T, IIfcBuildingStorey)> dictTuples = new List<(T, IIfcBuildingStorey)>();
+            var entitiesStoreysTuples = storeys.Select(s => (GetStoreyProducts<T>(s), s).ToTuple());
+            foreach( var (eleList, s) in entitiesStoreysTuples)
             {
-                storeyProducts.Add(storey.Name.ToString(), storey.ContainsElements.FirstOrDefault()
-                    .RelatedElements.ToList());
+                if (eleList != null && eleList.Count() > 0)
+                {
+                    dictTuples = dictTuples.Concat(eleList.Select(e => (e, s))).ToList();
+                }
             }
-
-            return storeyProducts;
+            return dictTuples.ToDictionary(t => t.Item1, t => t.Item2);
         }
 
         /// <summary>
@@ -186,6 +213,15 @@ namespace MyIfcMethodsLibrary
                 .OfType<T>()
                 .FirstOrDefault();
         }
+
+        public static Dictionary<string, int> IfcStoreysToInt(IEnumerable<IIfcBuildingStorey> storeys)
+        {
+            return storeys
+                        .Select((storey, index) => (storey, index).ToTuple())
+                        .ToDictionary(x => x.Item1.Name.ToString(),
+                                      x => x.Item2);
+        }
+
         #endregion
     }
 }
