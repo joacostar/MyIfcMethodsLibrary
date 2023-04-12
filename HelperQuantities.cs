@@ -167,6 +167,12 @@ namespace MyIfcMethodsLibrary
                     }
                     else
                     {
+                        if (ifcObject is IIfcPlate || ifcObject is IIfcMember || ifcObject is IIfcOpeningElement)
+                        {// These element types might get a classification code from their parent entity
+                         // I am doing this only to avoid throwing an error message. These components should have
+                         // their classification codes removed if they aggregate another entity.
+                            return (1, "EACH");
+                        }
                         return (-2, "Quantity of type not found or name not found.");
                     }
                 }
