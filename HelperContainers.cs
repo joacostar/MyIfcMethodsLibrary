@@ -214,13 +214,6 @@ namespace MyIfcMethodsLibrary
                 .FirstOrDefault();
         }
 
-        public static Dictionary<string, int> IfcStoreysToInt(IEnumerable<IIfcBuildingStorey> storeys)
-        {
-            return storeys
-                        .Select((storey, index) => (storey, index).ToTuple())
-                        .ToDictionary(x => x.Item1.Name.ToString(),
-                                      x => x.Item2);
-        }
 
         #endregion
     }
