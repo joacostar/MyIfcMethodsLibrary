@@ -93,6 +93,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Classification.cs" />
+    <Compile Include="ElementGeometry.cs" />
     <Compile Include="ExtrudedElements.cs" />
     <Compile Include="GlobalSuppressions.cs" />
     <Compile Include="HelperContainers.cs" />
