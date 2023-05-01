@@ -144,14 +144,10 @@ namespace MyIfcMethodsLibrary
         }
 
         public static bool IsWall(IIfcElement element)
-        {
-            return ((element is IIfcWall) || (element is IIfcWallStandardCase));
-        }
+        => ((element is IIfcWall) || (element is IIfcWallStandardCase));
 
         public static bool IsCurtainWall(IIfcElement element)
-        {
-            return (element is IIfcCurtainWall);
-        }
+        => (element is IIfcCurtainWall);
 
         /// <summary>
         /// Return the X, Y, Z coordinates of a curtain wall's center of gravity,
