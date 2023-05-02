@@ -57,9 +57,8 @@ namespace MyIfcMethodsLibrary
         /// Return true if the element has a representation in a context with Target View equal to MODEL_VIEW.
         /// </summary>
         public static bool ElementHasModelViewRepresentation(IIfcElement e)
-            => e.Representation is IIfcProductRepresentation representation
-                && representation
-                        .Representations
+            => e.Representation is IIfcProductRepresentation representation &&
+                representation.Representations
                         .Any(RepresentationIsInModelView);
 
         /// <summary>

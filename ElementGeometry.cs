@@ -9,6 +9,19 @@ using Xbim.Ifc4.Interfaces;
 
 namespace MyIfcMethodsLibrary
 {
+    public class BoundingBoxGeometry
+    {
+        public double Xcg { get; set; }
+        public double Ycg { get; set; }
+        public double Zcg { get; set; }
+        public double LengthX { get; set; }
+        public double LengthY { get; set; }
+        public double LengthZ { get; set; }
+
+        //TODO: fix these to return the actual length and thickness
+        public double Length => Math.Max(LengthX, LengthY);
+        public double Thickness => Math.Min(LengthX, LengthY);
+    }
     public class ElementGeometry
     {
         /// <summary>
@@ -17,18 +30,13 @@ namespace MyIfcMethodsLibrary
         /// </summary>
         /// <param name="model">IfcStore instance</param>
         /// <returns>Sequence of (IfcElement, list of numbers)</returns>        
-        public static IEnumerable<(IIfcElement, List<double>)> Get3DRepresentationPlanBoundsGeometric(IfcStore model)
+        public static IEnumerable<(IIfcElement, BoundingBoxGeometry)> Get3DRepresentationPlanBoundsGeometric(IfcStore model)
         {
             var productsAndSolidModels = ModelGeometryScan.ParametricIfcGeometryInModel(model);
-            //var elementsAndExtrudedRectangles = productsAndSolidModels
-            //                                        .Where(IsExtrudedRectangle)
-            //                                        .Select(GetRectangleBounds);
-            //var otherSolids = productsAndSolidModels
-            //                    .Where(er => !IsExtrudedRectangle(er));
 
-            IEnumerable<(IIfcElement, List<double>)> elementsAndSolids;
-            IEnumerable<(IIfcElement, List<double>)> curtainWallsAndPlates;
-            IEnumerable<(IIfcElement, List<double>)> correctedWalls;
+            IEnumerable<(IIfcElement, BoundingBoxGeometry)> elementsAndSolids;
+            IEnumerable<(IIfcElement, BoundingBoxGeometry)> curtainWallsAndPlates;
+            IEnumerable<(IIfcElement, BoundingBoxGeometry)> correctedWalls;
             var curtainWalls = model.Instances.OfType<IIfcCurtainWall>();
 
             //If representation is not an extruded area solid with rectangular profile
@@ -36,22 +44,17 @@ namespace MyIfcMethodsLibrary
             //TODO: the bounding boxes do not account for global position and rotation of the shape!!
             using (var geom = model.GeometryStore.BeginRead())
             {
-                var shapesDict = geom.ShapeInstances
-                                        .GroupBy(s => s.IfcProductLabel)
-                                        .ToDictionary(group => group.Key, group => group.ToList());
-                //Dictionary<int, List<XbimShapeInstance>> shapesDict = new Dictionary<int, List<XbimShapeInstance>>();
-                //.ToDictionary(s => s.IfcProductLabel, s => s);
-                //foreach (var shape in shapes)
-                //{
-                //    shapesDict[shape.IfcProductLabel].Add(shape);
-                //}
+                Dictionary<int, List<XbimShapeInstance>> shapesDict =
+                    geom.ShapeInstances.GroupBy(s => s.IfcProductLabel)
+                                       .ToDictionary(group => group.Key,
+                                                     group => group.ToList());
 
                 elementsAndSolids = productsAndSolidModels
                                             //.AsParallel()
                                             .Select(er => GetShapeInstanceBounds(er, shapesDict));
 
                 //Curtain walls are treated differently because they are an assembly
-                //They are not in the first enumerable because they do not have a 3D representation directly
+                //They are not in 'elementsAndSolids' because they do not have a 3D representation directly
                 //associated to the semantic entity IfcCurtainWall.
                 curtainWallsAndPlates = curtainWalls
                                             //.AsParallel()
@@ -60,54 +63,39 @@ namespace MyIfcMethodsLibrary
                 //walls. I should armonize this later.
                 correctedWalls = elementsAndSolids
                                             //.AsParallel()
-                                            .Where(e => IsWall(e.Item1))
-                                            .Select(er => AddLengthZFromShapeInstance(er, shapesDict));
+                                            .Where(e => IsWall(e.Item1));
+                                            //.Select(er => AddLengthZFromShapeInstance(er, shapesDict));
             }
             return elementsAndSolids
-                                    .Where(e => !IsWall(e.Item1) && !IsCurtainWall(e.Item1))
-                                    .Concat(correctedWalls)
-                                    //.Concat(elementsAndOtherSolids)
+                                    .Where(e => !IsCurtainWall(e.Item1))
+                                    //.Concat(correctedWalls)
                                     .Concat(curtainWallsAndPlates);
         }
 
-        public static(IIfcElement, List<double>) GetShapeInstanceBounds
+        public static (IIfcElement, BoundingBoxGeometry) GetShapeInstanceBounds
             (ModelGeometryScan.ElementRepresentation e, Dictionary<int, List<XbimShapeInstance>> shapesDict)
         {
-            double Lx, Ly, Lz, thickness, length;
-            var shapes = shapesDict[e.Element.EntityLabel];
-            //.Where(s => s.IfcProductLabel == e.Element.EntityLabel)
-            //.FirstOrDefault();
+            //double Lx, Ly, Lz, thickness, length;
+            List<XbimShapeInstance> shapes = shapesDict[e.Element.EntityLabel];
 
             if (shapes != null)
-            {//CAUTION: These Lx and Ly are not exactly the same as those above. TODO: harmonize this
-                //var data = new List<double>();
-                List<double> data = (shapes.Count == 1)
-                                    ? GetEquivalentCentroidAndProjectionsFromSingleShape(shapes[0])
-                                    : GetEquivalentCentroidAndProjectionsFromShapes(shapes);
-                //if (shapes.Count == 1)
-                //{
-                //    data = GetEquivalentCentroidAndProjectionsFromSingleShape(shapes[0]);
-                //}
-                //else
-                //{
-                //    data = GetEquivalentCentroidAndProjectionsFromShapes(shapes);
-                //}
+            {//CAUTION: These Lx and Ly are not exactly the same as those above. TODO: harmonize this using projections
+                //Maybe create new properties: proportionX and proportionY
+                BoundingBoxGeometry bbox =
+                    (shapes.Count == 1)
+                    ? GetEquivalentCentroidAndProjectionsFromSingleShape(shapes[0])
+                    : GetEquivalentCentroidAndProjectionsFromShapes(shapes);
 
-                Lx = data[3];
-                Ly = data[4];
-                Lz = data[5];
-                length = Math.Max(Lx, Ly);
-                thickness = Math.Min(Lx, Ly);
-                return (e.Element, new List<double> { length, thickness, Lx, Ly, Lz });
+                return (e.Element, bbox);
             }
             else
             {
-                return (e.Element, new List<double> { 0 });
+                return (e.Element, null);
             }
         }
 
-        public static (IIfcElement, List<double>) AddLengthZFromShapeInstance
-            ((IIfcElement, List<double>) productsAndSolid, Dictionary<int, List<XbimShapeInstance>> shapesDict)
+        public static (IIfcElement, BoundingBoxGeometry) AddLengthZFromShapeInstance
+            ((IIfcElement, BoundingBoxGeometry) productsAndSolid, Dictionary<int, List<XbimShapeInstance>> shapesDict)
         {
             var element = productsAndSolid.Item1;
 
@@ -121,20 +109,20 @@ namespace MyIfcMethodsLibrary
 
                 if (shapes != null)
                 {//CAUTION: These Lx and Ly are not exactly the same as those above. TODO: harmonize this
-                    List<double> data;
+                    BoundingBoxGeometry bbox;
                     if (shapesDict.Count == 1)
                     {
-                        data = GetEquivalentCentroidAndProjectionsFromSingleShape(shapes.FirstOrDefault());
+                        bbox = GetEquivalentCentroidAndProjectionsFromSingleShape(shapes.FirstOrDefault());
                     }
                     else
                     {
-                        data = GetEquivalentCentroidAndProjectionsFromShapes(shapes);
+                        bbox = GetEquivalentCentroidAndProjectionsFromShapes(shapes);
                     }
 
-                    double Lz = data[5];
-                    List<double> dataList = productsAndSolid.Item2;
-                    dataList.Add(Lz);
-                    return (element, dataList);
+                    //double Lz = bbox.LengthZ;
+                    //List<double> dataList = productsAndSolid.Item2;
+                    //dataList.Add(Lz);
+                    return (element, bbox);
                 }
                 else
                 {
@@ -156,9 +144,9 @@ namespace MyIfcMethodsLibrary
         /// </summary>
         /// <param name="curtainWall"></param>
         /// <returns></returns>
-        public static List<double> GetIfcCurtainWallCentroidAndProjections(IIfcCurtainWall curtainWall, Dictionary<int, List<XbimShapeInstance>> shapesDict)
+        public static BoundingBoxGeometry GetIfcCurtainWallCentroidAndProjections(IIfcCurtainWall curtainWall, Dictionary<int, List<XbimShapeInstance>> shapesDict)
         {
-            List<XbimShapeInstance> shapes;
+            //List<XbimShapeInstance> shapes;
 
             var plates = curtainWall
                             .IsDecomposedBy
@@ -166,14 +154,15 @@ namespace MyIfcMethodsLibrary
                             .RelatedObjects
                             .OfType<IIfcPlate>();
 
-            List<XbimShapeInstance> plateShapes = new List<XbimShapeInstance>();
+            //List<XbimShapeInstance> plateShapes = new List<XbimShapeInstance>();
 
-            foreach (var plate in plates)
-            {
-                shapes = shapesDict[plate.EntityLabel];
-                plateShapes.Concat(shapes);
-            }
+            //foreach (var plate in plates)
+            //{
+            //    shapes = shapesDict[plate.EntityLabel];
+            //    plateShapes.Concat(shapes);
+            //}
 
+            var plateShapes = plates.SelectMany(p => shapesDict[p.EntityLabel]);
             return GetEquivalentCentroidAndProjectionsFromShapes(plateShapes);
         }
 
@@ -183,7 +172,7 @@ namespace MyIfcMethodsLibrary
         /// </summary>
         /// <param name="shapes">IEnumerable of XbimShapeInstance</param>
         /// <returns>A list of 6 doubles: 3 for the centroid coordinates, plus 3 for the lengths.</returns>
-        public static List<double> GetEquivalentCentroidAndProjectionsFromShapes(IEnumerable<XbimShapeInstance> shapes)
+        public static BoundingBoxGeometry GetEquivalentCentroidAndProjectionsFromShapes(IEnumerable<XbimShapeInstance> shapes)
         {
             double Xmin = double.PositiveInfinity;
             double Xmax = double.NegativeInfinity;
@@ -211,7 +200,15 @@ namespace MyIfcMethodsLibrary
             double Ycg = (Ymin + Ymax) / 2;
             double Zcg = (Zmin + Zmax) / 2;
 
-            return new List<double> { Xcg, Ycg, Zcg, lengthX, lengthY, lengthZ };
+            return new BoundingBoxGeometry
+            {
+                Xcg = Xcg,
+                Ycg = Ycg,
+                Zcg = Zcg,
+                LengthX = lengthX,
+                LengthY = lengthY,
+                LengthZ = lengthZ
+            };
         }
 
         /// <summary>
@@ -220,7 +217,7 @@ namespace MyIfcMethodsLibrary
         /// </summary>
         /// <param name="shape">Instance of XbimShapeInstance</param>
         /// <returns>A list of 6 doubles: 3 for the centroid coordinates, plus 3 for the lengths.</returns>
-        public static List<double> GetEquivalentCentroidAndProjectionsFromSingleShape(XbimShapeInstance shape)
+        public static BoundingBoxGeometry GetEquivalentCentroidAndProjectionsFromSingleShape(XbimShapeInstance shape)
         {
             (XbimPoint3D, XbimPoint3D) vertices = GetTransformedCorners(shape);
 
@@ -241,7 +238,15 @@ namespace MyIfcMethodsLibrary
             double Ycg = (Ymin + Ymax) / 2;
             double Zcg = (Zmin + Zmax) / 2;
 
-            return new List<double> { Xcg, Ycg, Zcg, lengthX, lengthY, lengthZ };
+            return new BoundingBoxGeometry
+            {
+                Xcg = Xcg,
+                Ycg = Ycg,
+                Zcg = Zcg,
+                LengthX = lengthX,
+                LengthY = lengthY,
+                LengthZ = lengthZ
+            };
         }
 
         /// <summary>
@@ -269,17 +274,17 @@ namespace MyIfcMethodsLibrary
             return (minVertex, maxVertex);
         }
 
-        public static (IIfcElement, List<double>) GetCurtainWallBounds(IIfcCurtainWall cw, Dictionary<int, List<XbimShapeInstance>> shapesDict)
+        public static (IIfcElement, BoundingBoxGeometry) GetCurtainWallBounds(IIfcCurtainWall cw, Dictionary<int, List<XbimShapeInstance>> shapesDict)
         {
-            var x = GetIfcCurtainWallCentroidAndProjections(cw, shapesDict);
-            double length = Math.Max(x[3], x[4]);
-            double thickness = Math.Min(x[3], x[4]);
-            double Lx = x[3];
-            double Ly = x[4];
-            double Lz = x[5];
-            double Xcg = x[0];
-            double Ycg = x[1];
-            return (cw, new List<double> { length, thickness, Lx, Ly, Lz, Xcg, Ycg });
+            BoundingBoxGeometry bbox = GetIfcCurtainWallCentroidAndProjections(cw, shapesDict);
+            //double length = Math.Max(bbox.LengthX, bbox.LengthY);
+            //double thickness = Math.Min(bbox.LengthX, bbox.LengthY);
+            //double Lx = bbox.LengthX;
+            //double Ly = bbox.LengthY;
+            //double Lz = bbox.LengthZ;
+            //double Xcg = bbox.Xcg;
+            //double Ycg = bbox.Ycg;
+            return (cw, bbox);
         }
     }
 }

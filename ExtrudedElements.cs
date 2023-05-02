@@ -25,7 +25,7 @@ namespace MyIfcMethodsLibrary
         //even though they are essentially rectangular. this happens when walls meeting at non rectangular angles
         //are exported from revit.
         //Need to write a function that finds the largest segment of the polygon and identify it as the length, with its orientation.
-        public static IEnumerable<(IIfcElement, List<double>)> Get3DRepresentationPlanBounds(IfcStore model)
+        public static IEnumerable<(IIfcElement, BoundingBoxGeometry)> Get3DRepresentationPlanBounds(IfcStore model)
         {
             var productsAndSolidModels = ModelGeometryScan.ParametricIfcGeometryInModel(model);
             var elementsAndExtrudedRectangles = productsAndSolidModels
@@ -34,9 +34,9 @@ namespace MyIfcMethodsLibrary
             var otherSolids = productsAndSolidModels
                                 .Where(er => !IsExtrudedRectangle(er));
 
-            IEnumerable<(IIfcElement, List<double>)> elementsAndOtherSolids;
-            IEnumerable<(IIfcElement, List<double>)> curtainWallsAndPlates;
-            IEnumerable<(IIfcElement, List<double>)> correctedWalls;
+            IEnumerable<(IIfcElement, BoundingBoxGeometry)> elementsAndOtherSolids;
+            IEnumerable<(IIfcElement, BoundingBoxGeometry)> curtainWallsAndPlates;
+            IEnumerable<(IIfcElement, BoundingBoxGeometry)> correctedWalls;
             var curtainWalls = model.Instances.OfType<IIfcCurtainWall>();
 
             //If representation is not an extruded area solid with rectangular profile
@@ -59,8 +59,8 @@ namespace MyIfcMethodsLibrary
                 //NOTE: this is a quick and dirty solution to quickly get the height of
                 //walls. I should armonize this later.
                 correctedWalls = elementsAndExtrudedRectangles
-                                                        .Where(e => ElementGeometry.IsWall(e.Item1))
-                                                        .Select(er => ElementGeometry.AddLengthZFromShapeInstance(er, shapesDict));
+                                                        .Where(e => ElementGeometry.IsWall(e.Item1));
+                                                        //.Select(er => ElementGeometry.AddLengthZFromShapeInstance(er, shapesDict));
             }
             return elementsAndExtrudedRectangles
                                     .Where(e => !ElementGeometry.IsWall(e.Item1) && !ElementGeometry.IsCurtainWall(e.Item1))
@@ -73,7 +73,7 @@ namespace MyIfcMethodsLibrary
             => e.RepresentationItem is IIfcExtrudedAreaSolid extrudedAreaSolid
                 && extrudedAreaSolid.SweptArea is IIfcRectangleProfileDef;
 
-        static (IIfcElement, List<double>) GetRectangleBounds(ModelGeometryScan.ElementRepresentation e)
+        static (IIfcElement, BoundingBoxGeometry) GetRectangleBounds(ModelGeometryScan.ElementRepresentation e)
         {
             double Lx, Ly, thickness, length;
             var extrudedAreaSolid = e.RepresentationItem as IIfcExtrudedAreaSolid;
@@ -95,7 +95,16 @@ namespace MyIfcMethodsLibrary
                             : Math.Abs(dx12) / side12;
             Lx = length * Math.Pow(costheta, 2);
             Ly = length * (1 - Math.Pow(costheta, 2));
-            return (e.Element, new List<double> { length, thickness, Lx, Ly });
+            //return (e.Element, new List<double> { length, thickness, Lx, Ly });
+            return (e.Element, new BoundingBoxGeometry
+            {
+                Xcg = -1,
+                Ycg = -1,
+                Zcg = -1,
+                LengthX = Lx,
+                LengthY = Ly,
+                LengthZ = -1
+            });
         }
                        
 

@@ -82,7 +82,7 @@ namespace MyIfcMethodsLibrary
         /// <returns>List of <T> instances.</returns>
         public static IEnumerable<T> GetStoreyProducts<T>(IIfcBuildingStorey storey) where T : IPersistEntity
         {
-            var containedInStorey = storey.ContainsElements != null
+            var containedInStorey = storey.ContainsElements.Any()
                                     ? storey.ContainsElements.FirstOrDefault().RelatedElements.OfType<T>()
                                     : null;
 
