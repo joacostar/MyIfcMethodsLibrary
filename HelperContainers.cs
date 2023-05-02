@@ -12,6 +12,44 @@ namespace MyIfcMethodsLibrary
     public class HelperContainers
     {
         #region MethodsToGetContainersIds
+
+        public static Dictionary<IIfcElement, IIfcBuildingStorey> GetEntitiesFromStoreysAndInnerSpaces(IfcStore model, IEnumerable<IIfcBuildingStorey> storeys)
+        {
+            Dictionary<IIfcElement, IIfcBuildingStorey> entitiesFromStoreys = GetEntitiesFromStoreys<IIfcElement>(storeys);
+            IEnumerable<IIfcElement> entitiesNoAssignedStorey =
+                model.Instances.OfType<IIfcElement>()
+                               .Where(e => !entitiesFromStoreys.TryGetValue(e, out IIfcBuildingStorey storeyValue));
+
+            foreach (IIfcElement elem in entitiesNoAssignedStorey)
+            {
+                IIfcRelAggregates rel = elem.Decomposes.FirstOrDefault();
+
+                if (rel?.RelatingObject is IIfcElement parentElement)
+                {
+                    IIfcBuildingStorey parentStorey = entitiesFromStoreys.TryGetValue(parentElement, out IIfcBuildingStorey storeyValue)
+                                                    ? storeyValue
+                                                    : null;
+                    if (parentStorey != null)
+                    {
+                        entitiesFromStoreys.Add(elem, parentStorey);
+                    }
+                }
+            }
+            return entitiesFromStoreys;
+        }
+
+        public static IEnumerable<IIfcElement> GetAllElementsInOtherStoreys(IfcStore model, IIfcElement element)
+        {
+            IEnumerable<IIfcBuildingStorey> storeys = model.Instances.OfType<IIfcBuildingStorey>();
+            Dictionary<IIfcElement, IIfcBuildingStorey> entitiesFromStoreys = GetEntitiesFromStoreysAndInnerSpaces(model, storeys);
+
+            if (entitiesFromStoreys.TryGetValue(element, out IIfcBuildingStorey elementStorey))
+            {
+                return entitiesFromStoreys.Where(i => i.Value != elementStorey).Select(i => i.Key);
+            }
+            return null;
+        }
+
         public static string GetElementsData<T>(IfcStore model) where T : IIfcProduct
         {
             string elementsOutput = "";
