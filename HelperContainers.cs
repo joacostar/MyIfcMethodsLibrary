@@ -43,6 +43,10 @@ namespace MyIfcMethodsLibrary
             IEnumerable<IIfcBuildingStorey> storeys = model.Instances.OfType<IIfcBuildingStorey>();
             Dictionary<IIfcElement, IIfcBuildingStorey> entitiesFromStoreys = GetEntitiesFromStoreysAndInnerSpaces(model, storeys);
 
+            if (element is null)
+            {
+                return null;
+            }
             if (entitiesFromStoreys.TryGetValue(element, out IIfcBuildingStorey elementStorey))
             {
                 return entitiesFromStoreys.Where(i => i.Value != elementStorey).Select(i => i.Key);
