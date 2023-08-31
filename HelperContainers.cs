@@ -54,6 +54,19 @@ namespace MyIfcMethodsLibrary
             return null;
         }
 
+        public static IEnumerable<IIfcElement> GetAllElementsInOtherStoreys(IfcStore model, IIfcBuildingStorey storey)
+        {
+            if (storey is null)
+            {
+                return null;
+            }
+            else
+            {
+                IEnumerable<IIfcBuildingStorey> otherStoreys = model.Instances.OfType<IIfcBuildingStorey>().Where(s => s.GlobalId != storey.GlobalId);
+                return GetEntitiesFromStoreysAndInnerSpaces(model, otherStoreys).Keys;
+            }
+        }
+
         public static string GetElementsData<T>(IfcStore model) where T : IIfcProduct
         {
             string elementsOutput = "";
