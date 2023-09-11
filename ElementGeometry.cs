@@ -17,6 +17,7 @@ namespace MyIfcMethodsLibrary
         public double LengthX { get; set; }
         public double LengthY { get; set; }
         public double LengthZ { get; set; }
+        public double[] LengthVec { get; set; }
 
         //TODO: fix these to return the actual length and thickness
         public double Length => Math.Max(LengthX, LengthY);
@@ -181,9 +182,9 @@ namespace MyIfcMethodsLibrary
             double Zmin = double.PositiveInfinity;
             double Zmax = double.NegativeInfinity;
 
-            IEnumerable<(XbimPoint3D, XbimPoint3D)> vertices = shapes.Select(GetTransformedCorners);
+            IEnumerable<(XbimPoint3D, XbimPoint3D, XbimPoint3D)> vertices = shapes.Select(GetTransformedCorners);
 
-            foreach (var (a, b) in vertices)
+            foreach (var (a, b, c) in vertices)
             {
                 Xmin = Math.Min(Xmin, Math.Min(a.X, b.X));
                 Xmax = Math.Max(Xmax, Math.Max(a.X, b.X));
@@ -207,7 +208,8 @@ namespace MyIfcMethodsLibrary
                 Zcg = Zcg,
                 LengthX = lengthX,
                 LengthY = lengthY,
-                LengthZ = lengthZ
+                LengthZ = lengthZ,
+                LengthVec = new double[] { vertices.Last().Item3.X, vertices.Last().Item3.Y, 0 }
             };
         }
 
@@ -219,10 +221,11 @@ namespace MyIfcMethodsLibrary
         /// <returns>A list of 6 doubles: 3 for the centroid coordinates, plus 3 for the lengths.</returns>
         public static BoundingBoxGeometry GetEquivalentCentroidAndProjectionsFromSingleShape(XbimShapeInstance shape)
         {
-            (XbimPoint3D, XbimPoint3D) vertices = GetTransformedCorners(shape);
+            (XbimPoint3D, XbimPoint3D, XbimPoint3D) vertices = GetTransformedCorners(shape);
 
             XbimPoint3D a = vertices.Item1;
             XbimPoint3D b = vertices.Item2;
+            XbimPoint3D lengthVec = vertices.Item3;
 
             double Xmin = Math.Min(a.X, b.X);
             double Xmax = Math.Max(a.X, b.X);
@@ -245,7 +248,10 @@ namespace MyIfcMethodsLibrary
                 Zcg = Zcg,
                 LengthX = lengthX,
                 LengthY = lengthY,
-                LengthZ = lengthZ
+                LengthZ = lengthZ,
+                LengthVec = new double[] {lengthVec.X, lengthVec.Y, lengthVec.Z
+                }
+                
             };
         }
 
@@ -255,7 +261,7 @@ namespace MyIfcMethodsLibrary
         /// </summary>
         /// <param name="shape"></param>
         /// <returns></returns>
-        public static (XbimPoint3D, XbimPoint3D) GetTransformedCorners(XbimShapeInstance shape)
+        public static (XbimPoint3D, XbimPoint3D, XbimPoint3D) GetTransformedCorners(XbimShapeInstance shape)
         {
             XbimMatrix3D transformation = shape.Transformation;
             XbimPoint3D centroid = shape.BoundingBox.Centroid();
@@ -270,8 +276,9 @@ namespace MyIfcMethodsLibrary
             double Zmax = centroid.Z + Lz / 2;
             XbimPoint3D minVertex = XbimPoint3D.Multiply(new XbimPoint3D(Xmin, Ymin, Zmin), transformation);
             XbimPoint3D maxVertex = XbimPoint3D.Multiply(new XbimPoint3D(Xmax, Ymax, Zmax), transformation);
+            XbimPoint3D lengthVec = Lx >= Ly ? XbimPoint3D.Multiply(new XbimPoint3D(Lx, 0, 0), transformation) : XbimPoint3D.Multiply(new XbimPoint3D(0, Ly, 0), transformation);
 
-            return (minVertex, maxVertex);
+            return (minVertex, maxVertex, lengthVec);
         }
 
         public static (IIfcElement, BoundingBoxGeometry) GetCurtainWallBounds(IIfcCurtainWall cw, Dictionary<int, List<XbimShapeInstance>> shapesDict)
