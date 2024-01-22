@@ -64,7 +64,7 @@ namespace MyIfcMethodsLibrary
         /// <summary>
         /// Returns true if the Target View of the representation's context is MODEL_VIEW.
         /// </summary>
-        public static bool RepresentationIsInModelView(IIfcRepresentation r)
+        public static bool RepresentationIsInModelView(IIfcRepresentation r) //TODO: why this crashes with structural model exported from Revit 2024?
             =>
             (r.ContextOfItems as IIfcGeometricRepresentationSubContext)
             .TargetView == ModelView;
