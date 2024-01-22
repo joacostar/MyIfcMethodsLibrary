@@ -11,7 +11,7 @@ namespace MyIfcMethodsLibrary
     public class ModelGeometryScan
     {
         /// <summary>
-        /// Function finds al elements of class IfcElement with a geometric representation whose context's target view is "MODEL_VIEW".
+        /// Function finds all elements of class IfcElement with a geometric representation whose context's target view is "MODEL_VIEW".
         /// For an element with a mapped representation, it looks for any type of IfcExtrudedAreaSolid with a rectangular extruded profile. If none it is found, then it gets just the first mapped representation.
         /// </summary>
         /// <param name="model">Ifc model opened with IfcStore.</param>
@@ -57,17 +57,16 @@ namespace MyIfcMethodsLibrary
         /// Return true if the element has a representation in a context with Target View equal to MODEL_VIEW.
         /// </summary>
         public static bool ElementHasModelViewRepresentation(IIfcElement e)
-            => e.Representation is IIfcProductRepresentation representation &&
-                representation.Representations
-                        .Any(RepresentationIsInModelView);
+            => (e.Representation is IIfcProductRepresentation representation) && (representation.Representations.Any(RepresentationIsInModelView));
 
         /// <summary>
         /// Returns true if the Target View of the representation's context is MODEL_VIEW.
         /// </summary>
-        public static bool RepresentationIsInModelView(IIfcRepresentation r) //TODO: why this crashes with structural model exported from Revit 2024?
+        public static bool RepresentationIsInModelView(IIfcRepresentation r)
             =>
-            (r.ContextOfItems as IIfcGeometricRepresentationSubContext)
-            .TargetView == ModelView;
+            (r.ContextOfItems is IIfcGeometricRepresentationSubContext subcontext) && (subcontext.TargetView == IfcGeometricProjectionEnum.MODEL_VIEW);
+            
+            
 
         /// <summary>
         /// Return an element's first or default representation from MODEL_VIEW view target. The element MUST have one, otherwise an error will occur when attempting to get the first element.
@@ -85,7 +84,7 @@ namespace MyIfcMethodsLibrary
         public static ElementRepresentation GetElementAndModelViewRepresentation(IIfcElement e)
             => new ElementRepresentation(e, GetElementModelViewRepresentation(e));
 
-        public static IfcGeometricProjectionEnum ModelView = IfcGeometricProjectionEnum.MODEL_VIEW;
+        //public static IfcGeometricProjectionEnum ModelView = IfcGeometricProjectionEnum.MODEL_VIEW;
 
         public static ElementRepresentation GetMappedRepresentation(ElementRepresentation e)
         {
