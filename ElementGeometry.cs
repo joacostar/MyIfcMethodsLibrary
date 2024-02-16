@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
 using Xbim.Common.Geometry;
@@ -138,6 +139,19 @@ namespace MyIfcMethodsLibrary
         public static bool IsCurtainWall(IIfcElement element)
         => (element is IIfcCurtainWall);
 
+        public static IEnumerable<IIfcPlate> GetIfcCurtainWallPlates(IIfcCurtainWall curtainWall)
+        {
+            return curtainWall.IsDecomposedBy
+                              .FirstOrDefault()
+                              .RelatedObjects
+                              .OfType<IIfcPlate>();
+        }
+
+        public static IIfcCurtainWall GetIfcCurtainWallFromIfcPlate(IIfcPlate plate)
+        {
+            return plate.Decomposes.FirstOrDefault().RelatingObject as IIfcCurtainWall;
+        }
+
         /// <summary>
         /// Return the X, Y, Z coordinates of a curtain wall's center of gravity,
         /// computed from the center of its constituents plate elements, plus the
@@ -149,11 +163,7 @@ namespace MyIfcMethodsLibrary
         {
             //List<XbimShapeInstance> shapes;
 
-            var plates = curtainWall
-                            .IsDecomposedBy
-                            .FirstOrDefault()
-                            .RelatedObjects
-                            .OfType<IIfcPlate>();
+            var plates = GetIfcCurtainWallPlates(curtainWall);
 
             //List<XbimShapeInstance> plateShapes = new List<XbimShapeInstance>();
 
