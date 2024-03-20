@@ -7,7 +7,7 @@ using Xbim.Ifc4.Interfaces;
 
 namespace MyIfcMethodsLibrary
 {
-    public class HelperQuantities
+    public static class HelperQuantities
     {        
         /// <summary>
         /// Function to print to the console an Ifc product quantitiesOfReqType from the ElementQuantity PropertySet.
@@ -165,7 +165,7 @@ namespace MyIfcMethodsLibrary
             }
         }
 
-        public static (double, string) GetIfcQuantityWithName2<T>(Dictionary<string, string> defaultUnits, IIfcObject ifcObject, string quantityName) where T : IIfcPhysicalSimpleQuantity
+        public static (double Quantity, string Unit) GetIfcQuantityWithName2<T>(this IIfcObject ifcObject, Dictionary<string, string> defaultUnits, string quantityName) where T : IIfcPhysicalSimpleQuantity
         {
             if (ifcObject is IIfcPlate || ifcObject is IIfcMember || ifcObject is IIfcOpeningElement)
             {// These element types might get a classification code from their parent entity
@@ -233,7 +233,7 @@ namespace MyIfcMethodsLibrary
         }
 
         #region MethodsForUnits
-        public static string GetIfcUnitsAssignment(IIfcProject project, IfcUnitEnum unitType)
+        public static string GetIfcUnitsAssignment(this IIfcProject project, IfcUnitEnum unitType)
         {
             // TODO: handle case of IfcDerivedUnit and others
             // Assumes that the units are IfcNamedUnit (most likely the case for length, area, and volume.)

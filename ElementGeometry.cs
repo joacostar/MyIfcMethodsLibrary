@@ -24,7 +24,7 @@ namespace MyIfcMethodsLibrary
         public double Length => Math.Max(LengthX, LengthY);
         public double Thickness => Math.Min(LengthX, LengthY);
     }
-    public class ElementGeometry
+    public static class ElementGeometry
     {
         /// <summary>
         /// Function returns a sequence with all the IfcElements with a 3D representation.
@@ -32,7 +32,7 @@ namespace MyIfcMethodsLibrary
         /// </summary>
         /// <param name="model">IfcStore instance</param>
         /// <returns>Sequence of (IfcElement, list of numbers)</returns>        
-        public static IEnumerable<(IIfcElement, BoundingBoxGeometry)> Get3DRepresentationPlanBoundsGeometric(IfcStore model)
+        public static IEnumerable<(IIfcElement Element, BoundingBoxGeometry BoundingBox)> Get3DRepresentationPlanBoundsGeometric(this IfcStore model)
         {
             var productsAndSolidModels = ModelGeometryScan.ParametricIfcGeometryInModel(model);
 

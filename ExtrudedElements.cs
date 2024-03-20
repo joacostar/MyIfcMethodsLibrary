@@ -11,7 +11,7 @@ using Xbim.Ifc4.Interfaces;
 
 namespace MyIfcMethodsLibrary
 {
-    public class ExtrudedElements
+    public static class ExtrudedElements
     {
         /// <summary>
         /// Function returns a sequence with all the IfcElements with a 3D representation.
@@ -25,7 +25,7 @@ namespace MyIfcMethodsLibrary
         //even though they are essentially rectangular. this happens when walls meeting at non rectangular angles
         //are exported from revit.
         //Need to write a function that finds the largest segment of the polygon and identify it as the length, with its orientation.
-        public static IEnumerable<(IIfcElement, BoundingBoxGeometry)> Get3DRepresentationPlanBounds(IfcStore model)
+        public static IEnumerable<(IIfcElement Element, BoundingBoxGeometry BoundingBox)> Get3DRepresentationPlanBounds(this IfcStore model)
         {
             var productsAndSolidModels = ModelGeometryScan.ParametricIfcGeometryInModel(model);
             var elementsAndExtrudedRectangles = productsAndSolidModels
