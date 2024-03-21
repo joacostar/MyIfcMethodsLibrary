@@ -7,6 +7,13 @@ using Xbim.Ifc4.Interfaces;
 
 namespace MyIfcMethodsLibrary
 {
+    public enum QuantityType
+    {
+        Length,
+        Area,
+        Volume,
+        Each
+    }
     public static class HelperQuantities
     {        
         /// <summary>
@@ -165,7 +172,7 @@ namespace MyIfcMethodsLibrary
             }
         }
 
-        public static (double Quantity, string Unit) GetIfcQuantityWithName2<T>(this IIfcObject ifcObject, Dictionary<string, string> defaultUnits, string quantityName) where T : IIfcPhysicalSimpleQuantity
+        public static (double Quantity, string Unit) GetIfcQuantityWithName2<T>(this IIfcObject ifcObject, Dictionary<QuantityType, string> defaultUnits, QuantityType quantityType) where T : IIfcPhysicalSimpleQuantity
         {
             if (ifcObject is IIfcPlate || ifcObject is IIfcMember || ifcObject is IIfcOpeningElement)
             {// These element types might get a classification code from their parent entity
@@ -178,7 +185,7 @@ namespace MyIfcMethodsLibrary
                 .SelectMany(r => r.RelatingPropertyDefinition.PropertySetDefinitions)
                 .OfType<IIfcElementQuantity>()
                 .SelectMany(qset => qset.Quantities)
-                .Where(q => q is T && q.Name.ToString().ToUpper().Contains(quantityName.ToUpper()));
+                .Where(q => q is T && q.Name.ToString().ToUpper().Contains(quantityType.ToString().ToUpper()));
 
             string unitName;
             if (elementQuantities.Any())
@@ -193,21 +200,22 @@ namespace MyIfcMethodsLibrary
                 }
                 else // Unit has been omitted in the definition -> resort to project's default
                 {
-                    switch (quantityName)
-                    {
-                        case string x when x.ToUpper().Contains("LENGTH"):
-                            unitName = defaultUnits["LENGTH"];
-                            break;
-                        case string x when x.ToUpper().Contains("AREA"):
-                            unitName = defaultUnits["AREA"];
-                            break;
-                        case string x when x.ToUpper().Contains("VOLUME"):
-                            unitName = defaultUnits["VOLUME"];
-                            break;
-                        default:
-                            unitName = $"Project's default {q.ExpressType} unit type";
-                            break;
-                    }
+                    //switch (quantityType)
+                    //{
+                    //    case string x when x.ToUpper().Contains("LENGTH"):
+                    //        unitName = defaultUnits["LENGTH"];
+                    //        break;
+                    //    case string x when x.ToUpper().Contains("AREA"):
+                    //        unitName = defaultUnits["AREA"];
+                    //        break;
+                    //    case string x when x.ToUpper().Contains("VOLUME"):
+                    //        unitName = defaultUnits["VOLUME"];
+                    //        break;
+                    //    default:
+                    //        unitName = $"Project's default {q.ExpressType} unit type";
+                    //        break;
+                    //}
+                    unitName = defaultUnits[quantityType];
                 }
 
                 switch (q)
@@ -220,7 +228,7 @@ namespace MyIfcMethodsLibrary
             }
             else // Quantity was not found in BaseQuantities Pset or the Pset did not exist
             {
-                return GetIfcQuantityFromSingleProperty(defaultUnits, ifcObject, quantityName);
+                return GetIfcQuantityFromSingleProperty(defaultUnits, ifcObject, quantityType);
             }
         }
 
@@ -274,7 +282,7 @@ namespace MyIfcMethodsLibrary
             }
         }
 
-        public static (double, string) GetIfcQuantityFromSingleProperty(Dictionary<string, string> defaultUnits, IIfcObject ifcObject, string quantityName)
+        public static (double, string) GetIfcQuantityFromSingleProperty(Dictionary<QuantityType, string> defaultUnits, IIfcObject ifcObject, QuantityType quantityName)
         {
             IEnumerable<IIfcPropertySingleValue> elementPropertySingleValues = ifcObject.IsDefinedBy
                             .SelectMany(r => r.RelatingPropertyDefinition.PropertySetDefinitions)
@@ -283,7 +291,7 @@ namespace MyIfcMethodsLibrary
                             .OfType<IIfcPropertySingleValue>();
 
             IIfcPropertySingleValue propertyWithFullName = elementPropertySingleValues
-                            .Where(r => r.Name.ToString().ToUpper().Contains(quantityName.ToUpper()))
+                            .Where(r => r.Name.ToString().ToUpper().Contains(quantityName.ToString().ToUpper()))
                             .FirstOrDefault();
 
             IIfcPropertySingleValue elementProperty;
@@ -294,7 +302,7 @@ namespace MyIfcMethodsLibrary
             }
             else
             {
-                string simpleQuantityName = SimplifyQuantityName(quantityName);
+                string simpleQuantityName = SimplifyQuantityName(quantityName.ToString());
                 elementProperty = elementPropertySingleValues
                             .Where(r => r.Name.ToString().ToUpper().Contains(simpleQuantityName.ToUpper()))
                             .FirstOrDefault();
@@ -310,22 +318,23 @@ namespace MyIfcMethodsLibrary
                 }
                 else // Unit has been omitted in the definition -> resort to project's default
                 {
-                    string defaultUnit;
-                    switch (quantityName)
-                    {
-                        case string x when x.ToUpper().Contains("LENGTH"):
-                            defaultUnit = defaultUnits["LENGTH"];
-                            break;
-                        case string x when x.ToUpper().Contains("AREA"):
-                            defaultUnit = defaultUnits["AREA"];
-                            break;
-                        case string x when x.ToUpper().Contains("VOLUME"):
-                            defaultUnit = defaultUnits["VOLUME"];
-                            break;
-                        default:
-                            defaultUnit = "Unit type not recognized";
-                            break;
-                    }
+                    string defaultUnit = defaultUnits[quantityName];
+                    //switch (quantityName)
+                    //{
+                    //    case string x when x.ToUpper().Contains("LENGTH"):
+                    //        defaultUnit = defaultUnits["LENGTH"];
+                    //        break;
+                    //    case string x when x.ToUpper().Contains("AREA"):
+                    //        defaultUnit = defaultUnits["AREA"];
+                    //        break;
+                    //    case string x when x.ToUpper().Contains("VOLUME"):
+                    //        defaultUnit = defaultUnits["VOLUME"];
+                    //        break;
+                    //    default:
+                    //        defaultUnit = "Unit type not recognized";
+                    //        break;
+                    //}
+
                     return (propertyValue, defaultUnit);
                 }
             }
