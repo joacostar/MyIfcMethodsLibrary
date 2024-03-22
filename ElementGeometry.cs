@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using System.Text;
 using System.Threading.Tasks;
+using Xbim.Common;
 using Xbim.Common.Geometry;
 using Xbim.Ifc;
 using Xbim.Ifc4.Interfaces;
@@ -147,9 +148,18 @@ namespace MyIfcMethodsLibrary
                               .OfType<IIfcPlate>();
         }
 
-        public static IIfcCurtainWall GetIfcCurtainWallFromIfcPlate(IIfcPlate plate)
+        public static IIfcCurtainWall GetIfcCurtainWallFromIfcPlate(this IIfcPlate plate)
         {
             return plate.Decomposes.FirstOrDefault().RelatingObject as IIfcCurtainWall;
+        }
+
+        public static IEnumerable<IIfcElement>? GetCurtainWallFromPlate(this IPersistEntity? entity)
+        {
+            if (entity is IIfcPlate plate)
+            {
+                return new List<IIfcElement> { plate.GetIfcCurtainWallFromIfcPlate() };
+            }
+            return null;
         }
 
         /// <summary>
